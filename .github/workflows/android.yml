@@ -48,6 +48,12 @@ jobs:
           node-version: 22
           cache: pnpm
 
+      # Gradle 8.14 не понимает Java 25, которую раннер ставит по умолчанию.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android
