@@ -20,6 +20,7 @@ export * from "./components/ui-pencil-button.js";
 export * from "./sketch/path.js";
 export * from "./sketch/seed.js";
 export * from "./components/ui-card.js";
+export * from "./components/ui-poster.js";
 export * from "./components/ui-chip.js";
 export * from "./components/ui-diagram.js";
 export * from "./components/ui-field.js";
@@ -42,6 +43,7 @@ export * from "./sources/pna-source-item.js";
 
 export * from "./digests/pna-digest-panel.js";
 export * from "./digests/pna-digest-view.js";
+export * from "./digests/pna-article-view.js";
 
 export * from "./skills/pna-program-list.js";
 export * from "./skills/pna-program-wizard.js";

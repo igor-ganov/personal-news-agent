@@ -5,6 +5,8 @@ import {
   runAgentJob,
   type AgentJobRequest,
   createMockProvider,
+  findPoster,
+  withPosters,
   type ContentProvider,
   type ProgressListener,
   type ProviderError,
@@ -168,11 +170,15 @@ export const createRunner = (store: JobStore, deps: RunnerDeps) => {
   return { runJob, runPending } as const;
 };
 
+/** Posters come from the source pages themselves, which only the server can read. */
 const anthropicProvider = (credentials: ProviderCredentials): ContentProvider =>
-  createAnthropicProvider({
-    apiKey: credentials.apiKey,
-    ...(credentials.model ? { model: credentials.model } : {}),
-  });
+  withPosters(
+    createAnthropicProvider({
+      apiKey: credentials.apiKey,
+      ...(credentials.model ? { model: credentials.model } : {}),
+    }),
+    findPoster((input, init) => fetch(input, init)),
+  );
 
 /**
  * The production wiring: the account's stored key, the Anthropic provider.

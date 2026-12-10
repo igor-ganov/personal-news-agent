@@ -41,6 +41,11 @@ export const LABELS = {
   paceDetails: "Настроить",
   create: "Создать",
   queued: "В очереди на сервере — начнётся в течение минуты",
+  back: "Назад",
+  mockItem: "Обновление по",
+  mockHeading: "Что изменилось",
+  mockFigure: "2×",
+  openSource: "Открыть первоисточник",
 } as const;
 
 /** The six topics the fresh-start migration prepares, as the list shows them. */

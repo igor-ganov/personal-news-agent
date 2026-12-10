@@ -64,6 +64,25 @@ describe("AnthropicContentProvider", () => {
     expect(usesOf(1)).toBe(20);
   });
 
+  it("lets a digest read its sources in full, as many pages as it searches", async () => {
+    const { client, create } = emitting("emit_digest", { headline: "h", summary: "s", sections: [] });
+    const provider = createAnthropicProviderWith(client);
+
+    await provider.buildDigest({
+      context,
+      period: "day",
+      window: { from: T0, to: T0 },
+      sources: [],
+      blockedHosts: ["spam.example"],
+      now: T0,
+    });
+
+    const tools = create.mock.calls[0]![0].tools as unknown as Array<Record<string, unknown>>;
+    const fetchTool = tools.find((tool) => tool.name === "web_fetch");
+    expect(fetchTool).toMatchObject({ max_uses: 8, blocked_domains: ["spam.example"] });
+    expect(create.mock.calls[0]![0].max_tokens).toBeGreaterThanOrEqual(32000);
+  });
+
   it("forwards the blacklist to the search tool for digests and lessons", async () => {
     const { client, create } = emitting("emit_digest", { headline: "h", summary: "s", sections: [] });
     const provider = createAnthropicProviderWith(client);

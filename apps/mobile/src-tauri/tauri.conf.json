@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Skill Grower",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "identifier": "dev.ganov.pna",
   "build": {
     "frontendDist": "../dist",
@@ -19,7 +19,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.anthropic.com https://pna-api.igor-ganov.workers.dev"
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://api.anthropic.com https://pna-api.igor-ganov.workers.dev"
     }
   },
   "bundle": {

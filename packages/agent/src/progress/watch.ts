@@ -15,7 +15,7 @@ type StreamEvent = Anthropic.RawMessageStreamEvent;
 /** Finds the piece of the answer being written in the tail of the report's JSON. */
 export type ItemReader = (tail: string) => string | undefined;
 
-type Block = "search" | "report" | "other";
+type Block = "search" | "read" | "report" | "other";
 
 export interface ProgressWatch {
   readonly progress: GenerationProgress;
@@ -66,11 +66,12 @@ const hostsOf = (content: unknown): readonly string[] =>
         .slice(0, MAX_HOSTS)
     : [];
 
-const queryOf = (json: string): string => {
+/** One string field of a tool input, or "" when it is missing or not JSON yet. */
+const fieldOf = (json: string, field: string): string => {
   try {
     const input: unknown = JSON.parse(json);
-    const query = (input as { query?: unknown } | null)?.query;
-    return typeof query === "string" ? query : "";
+    const value = typeof input === "object" && input !== null ? Reflect.get(input, field) : undefined;
+    return typeof value === "string" ? value : "";
   } catch {
     return "";
   }
@@ -80,7 +81,11 @@ const opened = (watch: ProgressWatch, block: Anthropic.ContentBlock): ProgressWa
   const base = { ...watch, buffer: "" };
   switch (block.type) {
     case "server_tool_use":
-      return { ...base, block: "search", progress: patch(watch.progress, { stage: "searching" }) };
+      return {
+        ...base,
+        block: block.name === "web_fetch" ? "read" : "search",
+        progress: patch(watch.progress, { stage: "searching" }),
+      };
     case "web_search_tool_result":
       return {
         ...base,
@@ -100,7 +105,7 @@ const opened = (watch: ProgressWatch, block: Anthropic.ContentBlock): ProgressWa
 };
 
 const written = (watch: ProgressWatch, partial: string): ProgressWatch => {
-  if (watch.block === "search") return { ...watch, buffer: watch.buffer + partial };
+  if (watch.block === "search" || watch.block === "read") return { ...watch, buffer: watch.buffer + partial };
   if (watch.block !== "report") return watch;
 
   const buffer = (watch.buffer + partial).slice(-TAIL);
@@ -112,9 +117,21 @@ const written = (watch: ProgressWatch, partial: string): ProgressWatch => {
   return { ...watch, buffer, progress };
 };
 
+/** A page read in full: its site is what is being looked at, not a new search. */
+const read = (watch: ProgressWatch): ProgressWatch => {
+  const host = hostOf(fieldOf(watch.buffer, "url"));
+  return {
+    ...watch,
+    block: "other",
+    buffer: "",
+    progress: host ? patch(watch.progress, { found: [host] }) : watch.progress,
+  };
+};
+
 const closed = (watch: ProgressWatch): ProgressWatch => {
+  if (watch.block === "read") return read(watch);
   if (watch.block !== "search") return { ...watch, block: "other", buffer: "" };
-  const query = queryOf(watch.buffer);
+  const query = fieldOf(watch.buffer, "query");
   return {
     ...watch,
     block: "other",

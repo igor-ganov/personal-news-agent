@@ -31,3 +31,4 @@ export * from "./mock/provider.js";
 export * from "./jobs/contract.js";
 export * from "./delegating.js";
 export * from "./progress/watch.js";
+export * from "./posters/poster.js";

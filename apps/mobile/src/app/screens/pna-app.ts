@@ -1,7 +1,8 @@
 import { css, html, LitElement, type TemplateResult } from "lit";
-import type { Route } from "@pna/ui";
+import { routeHref, type Route } from "@pna/ui";
 import { currentRoute, goBack, onRouteChange } from "../router.js";
 import "./pna-account-screen.js";
+import "./pna-article-screen.js";
 import "./pna-lesson-screen.js";
 import "./pna-program-screen.js";
 import "./pna-settings-screen.js";
@@ -25,6 +26,8 @@ export class PnaApp extends LitElement {
   declare status: string;
   private declare _route: Route;
   private stopListening: (() => void) | null = null;
+  /** Where each screen was scrolled to, so coming back from an article lands on the same card. */
+  private scrolled = new Map<string, number>();
 
   constructor() {
     super();
@@ -47,8 +50,11 @@ export class PnaApp extends LitElement {
   override connectedCallback(): void {
     super.connectedCallback();
     this.stopListening = onRouteChange((route) => {
+      this.scrolled.set(routeHref(this._route), globalThis.scrollY ?? 0);
       this._route = route;
-      globalThis.scrollTo?.({ top: 0 });
+      const top = this.scrolled.get(routeHref(route)) ?? 0;
+      // The screens inside render after the shell does; by the next frame the page has its real height.
+      void this.updateComplete.then(() => requestAnimationFrame(() => globalThis.scrollTo?.({ top })));
     });
   }
 
@@ -72,6 +78,11 @@ export class PnaApp extends LitElement {
         return html`<pna-program-screen .programId=${this._route.programId}></pna-program-screen>`;
       case "lesson":
         return html`<pna-lesson-screen .lessonId=${this._route.lessonId}></pna-lesson-screen>`;
+      case "article":
+        return html`<pna-article-screen
+          .digestId=${this._route.digestId}
+          .index=${this._route.index}
+        ></pna-article-screen>`;
       case "settings":
         return html`<pna-settings-screen></pna-settings-screen>`;
       case "account":

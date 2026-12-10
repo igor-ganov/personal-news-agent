@@ -1,4 +1,4 @@
-import type { LessonId, ProgramId, TopicId } from "@pna/core";
+import type { DigestId, LessonId, ProgramId, TopicId } from "@pna/core";
 
 export const TOPIC_TABS = ["news", "skills", "sources", "about"] as const;
 export type TopicTab = (typeof TOPIC_TABS)[number];
@@ -9,6 +9,8 @@ export type Route =
   | { readonly name: "topic"; readonly topicId: TopicId; readonly tab: TopicTab }
   | { readonly name: "program"; readonly programId: ProgramId }
   | { readonly name: "lesson"; readonly lessonId: LessonId }
+  /** One item of a digest, by its place in the whole digest. */
+  | { readonly name: "article"; readonly digestId: DigestId; readonly index: number }
   | { readonly name: "settings" }
   | { readonly name: "account" };
 
@@ -49,6 +51,13 @@ export const parseRoute = (hash: string): Route => {
       const id = segments[1];
       return id ? { name: "lesson", lessonId: decodeURIComponent(id) as LessonId } : HOME;
     }
+    case "a": {
+      const id = segments[1];
+      const place = segments[2] ?? "";
+      return id && /^\d+$/.test(place)
+        ? { name: "article", digestId: decodeURIComponent(id) as DigestId, index: Number(place) }
+        : HOME;
+    }
     case "settings":
       return { name: "settings" };
     case "account":
@@ -68,6 +77,8 @@ export const routeHref = (route: Route): string => {
       return `#/p/${encodeURIComponent(route.programId)}`;
     case "lesson":
       return `#/l/${encodeURIComponent(route.lessonId)}`;
+    case "article":
+      return `#/a/${encodeURIComponent(route.digestId)}/${route.index}`;
     case "settings":
       return "#/settings";
     case "account":

@@ -122,8 +122,11 @@ const buildProvider = (resolve: RuntimeResolver, options: ProviderOptions): Cont
         toolName: DIGEST_TOOL,
         toolDescription: "Report the digest for the requested window.",
         schema: digestSchema,
-        maxTokens: 16000,
+        // Every item now carries a whole article, not a paragraph.
+        maxTokens: 32000,
         maxSearches: DIGEST_SEARCHES[input.period] ?? 8,
+        // One full read per item it is likely to keep.
+        maxFetches: DIGEST_SEARCHES[input.period] ?? 8,
         blockedDomains: input.blockedHosts,
         effort: "high",
       }, options?.onProgress);

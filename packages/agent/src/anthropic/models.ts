@@ -39,4 +39,30 @@ export const webSearchTool = (
   return blockedDomains.length === 0 ? base : { ...base, blocked_domains: [...blockedDomains] };
 };
 
+export interface WebFetchTool {
+  readonly type: "web_fetch_20260209" | "web_fetch_20250910";
+  readonly name: "web_fetch";
+  readonly max_uses: number;
+  readonly max_content_tokens: number;
+  readonly blocked_domains?: string[];
+}
+
+/** Enough of a page to retell the story without paying for its comments and footer. */
+const FETCH_CONTENT_TOKENS = 6000;
+
+/** The web fetch tool for a model, so an answer can read a source page in full. */
+export const webFetchTool = (
+  model: string,
+  maxUses: number,
+  blockedDomains: readonly string[],
+): WebFetchTool => {
+  const base = {
+    type: MODERN_WEB_SEARCH.has(model) ? ("web_fetch_20260209" as const) : ("web_fetch_20250910" as const),
+    name: "web_fetch" as const,
+    max_uses: Math.max(1, maxUses),
+    max_content_tokens: FETCH_CONTENT_TOKENS,
+  };
+  return blockedDomains.length === 0 ? base : { ...base, blocked_domains: [...blockedDomains] };
+};
+
 export const DEFAULT_MODEL = "claude-opus-5-5";

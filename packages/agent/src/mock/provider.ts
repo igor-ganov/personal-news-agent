@@ -1,6 +1,7 @@
 import {
   ok,
   STARTED_PROGRESS,
+  type ArticleBlock,
   type DigestDraft,
   type ProgramDraft,
   type QuizDraft,
@@ -57,6 +58,22 @@ const hash = (value: string): string => {
   for (const char of value) h = (h * 31 + (char.codePointAt(0) ?? 0)) >>> 0;
   return h.toString(36);
 };
+
+/** A drawn poster inlined as data, so the offline feed has a picture without the network. */
+export const MOCK_POSTER = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 90"><rect width="160" height="90" fill="#e8e1d3"/><path d="M10 75 L55 35 L85 60 L110 40 L150 75" fill="none" stroke="#2b2722" stroke-width="3"/><circle cx="120" cy="22" r="9" fill="none" stroke="#2b2722" stroke-width="3"/></svg>',
+)}`;
+
+/** Every kind of article block once, so the reader is exercised whole. */
+const mockArticle = (focus: string): readonly ArticleBlock[] => [
+  { kind: "paragraph", text: `Демонстрационная статья по фокусу «${focus}», собранная без обращения к сети.` },
+  { kind: "figure", value: "2×", text: "быстрее, чем в прошлой версии" },
+  { kind: "heading", text: "Что изменилось" },
+  { kind: "points", items: ["Первое изменение", "Второе изменение", "Третье изменение"] },
+  { kind: "quote", text: "Это заглушка, но читается как настоящая новость.", by: "Мок-провайдер" },
+  { kind: "heading", text: "Что это значит для вас" },
+  { kind: "paragraph", text: "Можно проверить, как выглядит статья, не тратя деньги на модель." },
+];
 
 /** ASCII-only, so the generated URLs stay comparable without punycode surprises. */
 const slug = (value: string): string => {
@@ -127,6 +144,9 @@ export const createMockProvider = (): ContentProvider => ({
             summary: "Демонстрационный элемент дайджеста без обращения к сети.",
             relevance: `Соответствует фокусу «${focus.title}»`,
             tags: ["mock"],
+            // Only the first item has a poster, so the placeholder path runs offline too.
+            ...(i === 0 ? { imageUrl: MOCK_POSTER } : {}),
+            article: mockArticle(focus.title),
           },
         ],
       })),

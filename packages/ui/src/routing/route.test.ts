@@ -1,4 +1,4 @@
-import type { LessonId, ProgramId, TopicId } from "@pna/core";
+import type { DigestId, LessonId, ProgramId, TopicId } from "@pna/core";
 import { describe, expect, it } from "vitest";
 import { HOME, parseRoute, routeHref, sameRoute } from "./route.js";
 
@@ -74,5 +74,19 @@ describe("маршрут аккаунта", () => {
   it("разбирается и собирается обратно", () => {
     expect(parseRoute("#/account")).toEqual({ name: "account" });
     expect(routeHref({ name: "account" })).toBe("#/account");
+  });
+});
+
+describe("article route", () => {
+  it("names one item of one digest and survives the round trip", () => {
+    const route = { name: "article", digestId: "d/1" as DigestId, index: 2 } as const;
+    expect(routeHref(route)).toBe("#/a/d%2F1/2");
+    expect(parseRoute(routeHref(route))).toEqual(route);
+  });
+
+  it("falls back home when the item number is not a number", () => {
+    expect(parseRoute("#/a/d1/x")).toEqual(HOME);
+    expect(parseRoute("#/a/d1")).toEqual(HOME);
+    expect(parseRoute("#/a/d1/-1")).toEqual(HOME);
   });
 });

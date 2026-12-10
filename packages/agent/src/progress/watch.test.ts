@@ -54,6 +54,12 @@ describe("watching a generation stream", () => {
     expect(seen.at(-1)?.found).toEqual(["tokio.rs", "without.boats"]);
   });
 
+  it("a page read in full names its site and is not counted as a search", () => {
+    const read = { type: "server_tool_use", id: "f_1", name: "web_fetch", input: { url: "https://tokio.rs/blog/a" } };
+    const seen = reported([search("q"), read]);
+    expect(seen.at(-1)).toMatchObject({ stage: "searching", query: "q", searches: 1, found: ["tokio.rs"] });
+  });
+
   it("follows the report as it is written, item by item", () => {
     const seen = reported([
       report({ sources: [{ title: "Tokio blog", url: "u" }, { title: "Without boats", url: "v" }] }),

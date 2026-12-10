@@ -1,6 +1,6 @@
 import type { LessonId, PriorMaterial, ProgramId } from "@pna/core";
 import { describe, expect, it } from "vitest";
-import { toDigestDraft } from "./digest.js";
+import { toDigestDraft, type DigestPayload } from "./digest.js";
 import { parseModelInstant } from "./instant.js";
 import { toolInputSchema } from "./json-schema.js";
 import { toLessonContentDraft } from "./lesson.js";
@@ -63,7 +63,7 @@ describe("toSourceCandidates", () => {
 });
 
 describe("toDigestDraft", () => {
-  const payload = {
+  const payload: DigestPayload = {
     headline: " Заголовок ",
     summary: " Выжимка ",
     sections: [
@@ -78,6 +78,13 @@ describe("toDigestDraft", () => {
             summary: " Что вышло ",
             relevance: " Влияет на латентность ",
             tags: [" perf ", "  "],
+            article: [
+              { kind: "paragraph", text: " Первый абзац ", items: [], by: "", value: "" },
+              { kind: "points", text: "", items: [" раз ", " "], by: "", value: "" },
+              { kind: "quote", text: " Сказано ", items: [], by: " Автор ", value: "" },
+              { kind: "figure", text: " быстрее ", items: [], by: "", value: " 2× " },
+              { kind: "heading", text: "  ", items: [], by: "", value: "" },
+            ],
           },
         ],
       },
@@ -96,7 +103,34 @@ describe("toDigestDraft", () => {
       summary: "Что вышло",
       relevance: "Влияет на латентность",
       tags: ["perf"],
+      article: [
+        { kind: "paragraph", text: "Первый абзац" },
+        { kind: "points", items: ["раз"] },
+        { kind: "quote", text: "Сказано", by: "Автор" },
+        { kind: "figure", value: "2×", text: "быстрее" },
+      ],
     });
+  });
+
+  it("drops article blocks with nothing in them", () => {
+    const draft = toDigestDraft({
+      ...payload,
+      sections: [
+        {
+          ...payload.sections[0]!,
+          items: [
+            {
+              ...payload.sections[0]!.items[0]!,
+              article: [
+                { kind: "points", text: "", items: ["  "], by: "", value: "" },
+                { kind: "figure", text: "подпись", items: [], by: "", value: "" },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    expect(draft.sections[0]!.items[0]!.article).toEqual([]);
   });
 
   it("drops empty sections", () => {

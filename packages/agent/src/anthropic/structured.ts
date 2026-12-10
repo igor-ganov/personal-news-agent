@@ -6,7 +6,7 @@ import { fixing, startWatch, watchEvent, type ItemReader, type ProgressWatch } f
 import { toolInputSchema } from "../schemas/json-schema.js";
 import { collectMessage } from "./accumulate.js";
 import { invalidOutput, refused, structuralErrorMapper, type ErrorMapper } from "./errors.js";
-import { webSearchTool } from "./models.js";
+import { webFetchTool, webSearchTool } from "./models.js";
 
 /**
  * The slice of the SDK this module uses — narrow enough to fake in tests.
@@ -39,6 +39,8 @@ export interface StructuredCall<T> {
   readonly maxTokens: number;
   /** Zero means "answer from the prompt alone" — no search tool is offered. */
   readonly maxSearches: number;
+  /** Pages the model may read in full; absent or zero offers no fetch tool. */
+  readonly maxFetches?: number;
   readonly blockedDomains: readonly string[];
   readonly effort: "low" | "medium" | "high" | "xhigh" | "max";
   /** Finds the piece of the answer being written, for progress; none means no item is named. */
@@ -98,6 +100,9 @@ export const runStructured = async <T>(
   const tools = [
     ...(call.maxSearches > 0
       ? [webSearchTool(config.model, call.maxSearches, call.blockedDomains)]
+      : []),
+    ...((call.maxFetches ?? 0) > 0
+      ? [webFetchTool(config.model, call.maxFetches ?? 0, call.blockedDomains)]
       : []),
     {
       name: call.toolName,

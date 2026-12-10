@@ -1,10 +1,40 @@
-import type { Digest } from "@pna/core";
-import { css, html, LitElement } from "lit";
-import { formatDate, formatWindow, PERIOD_LABEL } from "../format/labels.js";
+import { readingMinutes, type Digest, type DigestItem } from "@pna/core";
+import { css, html, LitElement, nothing } from "lit";
+import { formatDate, formatDateTime } from "../format/labels.js";
+import { routeHref } from "../routing/route.js";
 import { baseCss } from "../styles/tokens.js";
-import "../components/ui-chip.js";
+import "../components/ui-poster.js";
 
-/** One digest: the summary, then its sections. */
+/** Where an item came from, when, and how long its article takes, in one line. */
+export const kicker = (item: DigestItem): string => {
+  const minutes = readingMinutes(item);
+  return [item.sourceTitle, formatDate(item.publishedAt), minutes > 0 ? `${minutes} мин` : ""]
+    .filter((part) => part.length > 0)
+    .join(" · ");
+};
+
+interface Placed {
+  readonly item: DigestItem;
+  /** The item's place in the whole digest, which is what its article route names. */
+  readonly index: number;
+}
+
+/** Numbers every item through the digest, so a section knows where its items stand. */
+const placed = (digest: Digest): readonly (readonly Placed[])[] => {
+  const starts = digest.sections.map((_, i) =>
+    digest.sections.slice(0, i).reduce((sum, section) => sum + section.items.length, 0),
+  );
+  return digest.sections.map((section, i) =>
+    section.items.map((item, j) => ({ item, index: (starts[i] ?? 0) + j })),
+  );
+};
+
+/**
+ * One digest as a news feed: the day's gist, then a card per item. The first
+ * card leads with a wide poster; the rest are compact rows with a thumbnail,
+ * so the eye has somewhere to start and the feed does not read as a column of
+ * equal boxes. A card holds only the gist; the whole story opens on tap.
+ */
 export class PnaDigestView extends LitElement {
   static override properties = {
     digest: { type: Object },
@@ -21,99 +51,116 @@ export class PnaDigestView extends LitElement {
 
       h3 {
         margin: 0 0 4px;
-        font-size: 1.05rem;
-        line-height: 1.35;
+        font-size: 1.15rem;
+        line-height: 1.3;
       }
 
-      .meta {
-        display: flex;
-        gap: 6px;
-        flex-wrap: wrap;
-        margin-bottom: var(--pna-gap-sm);
+      .when {
+        margin: 0 0 var(--pna-gap-sm);
+        font-size: 0.8rem;
+        color: var(--pna-text-dim);
       }
 
       .summary {
         margin: 0 0 var(--pna-gap);
+        line-height: 1.5;
       }
 
       h4 {
-        margin: var(--pna-gap-lg) 0 var(--pna-gap-sm);
+        margin: var(--pna-gap-lg) 0 0;
         font-size: 0.95rem;
         font-style: italic;
         font-weight: 600;
         color: var(--pna-text-dim);
       }
 
-      article {
-        padding: var(--pna-gap-sm) 0;
-        border-top: 1px solid var(--pna-border);
-      }
-
-      .item-title {
-        font-weight: 500;
-      }
-
-      a.item-title {
-        color: var(--pna-text);
+      a.card {
+        display: grid;
+        grid-template-columns: 1fr 88px;
+        gap: var(--pna-gap);
+        align-items: start;
+        padding: var(--pna-gap) 0;
+        border-bottom: 1px solid var(--pna-line);
+        color: inherit;
         text-decoration: none;
       }
 
-      .source {
+      a.card:focus-visible {
+        outline: 2px solid var(--pna-text);
+        outline-offset: 2px;
+      }
+
+      a.card ui-poster {
+        aspect-ratio: 1;
+      }
+
+      a.card.lead {
+        grid-template-columns: 1fr;
+        gap: var(--pna-gap-sm);
+      }
+
+      a.card.lead ui-poster {
+        order: -1;
+        aspect-ratio: 16 / 9;
+      }
+
+      .kicker {
+        display: block;
+        margin-bottom: 2px;
         font-size: 0.78rem;
         color: var(--pna-text-dim);
       }
 
-      .item-summary {
-        margin: 4px 0;
+      .title {
+        display: block;
+        font-weight: 600;
+        line-height: 1.3;
       }
 
-      .relevance {
-        margin: 4px 0 0;
-        font-size: 0.85rem;
+      .lead .title {
+        font-size: 1.2rem;
+      }
+
+      .gist {
+        display: -webkit-box;
+        margin-top: 4px;
+        overflow: hidden;
+        font-size: 0.9rem;
+        line-height: 1.45;
         color: var(--pna-text-dim);
-        border-left: 2px solid var(--pna-accent);
-        padding-left: 8px;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 3;
+        line-clamp: 3;
       }
     `,
   ];
 
+  private renderCard({ item, index }: Placed) {
+    const href = routeHref({ name: "article", digestId: this.digest.id, index });
+    return html`<a class=${index === 0 ? "card lead" : "card"} href=${href}>
+      <span class="text">
+        <span class="kicker">${kicker(item)}</span>
+        <span class="title">${item.title}</span>
+        ${item.summary ? html`<span class="gist">${item.summary}</span>` : nothing}
+      </span>
+      <ui-poster src=${item.imageUrl ?? ""} label=${item.sourceTitle}></ui-poster>
+    </a>`;
+  }
+
   override render() {
     const digest = this.digest;
-    if (!digest) return null;
+    if (!digest) return nothing;
+    const sections = placed(digest);
 
     return html`
-      <div class="digest">
-        <h3>${digest.headline}</h3>
-        <div class="meta">
-          <ui-chip tone="accent">${PERIOD_LABEL[digest.period]}</ui-chip>
-          <ui-chip>${formatWindow(digest.window.from, digest.window.to)}</ui-chip>
-          <ui-chip>собрано ${formatDate(digest.generatedAt)}</ui-chip>
-        </div>
-        <p class="summary">${digest.summary}</p>
-
+      <h3>${digest.headline}</h3>
+      <p class="when">Собрано ${formatDateTime(digest.generatedAt)}</p>
+      <p class="summary">${digest.summary}</p>
+      <div class="feed">
         ${digest.sections.map(
-          (section) => html`<section>
+          (section, i) => html`<section>
             <h4>${section.title}</h4>
-            ${section.items.map(
-              (item) => html`
-                <article>
-                  ${item.url
-                    ? html`<a
-                        class="item-title"
-                        href=${item.url}
-                        target="_blank"
-                        rel="noreferrer noopener"
-                        >${item.title}</a
-                      >`
-                    : html`<span class="item-title">${item.title}</span>`}
-                  <div class="source">
-                    ${item.sourceTitle}${item.publishedAt ? ` · ${formatDate(item.publishedAt)}` : ""}
-                  </div>
-                  <p class="item-summary">${item.summary}</p>
-                  ${item.relevance ? html`<p class="relevance">${item.relevance}</p>` : null}
-                </article>
-              `,
-            )}
+            ${(sections[i] ?? []).map((entry) => this.renderCard(entry))}
           </section>`,
         )}
       </div>

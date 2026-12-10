@@ -140,6 +140,15 @@ describe("digest prompts", () => {
     expect(digestSystem("year")).toContain("retrospective");
   });
 
+  it("asks for a one-line gist for the feed and a whole article read from the source", () => {
+    const system = digestSystem("day");
+    expect(system).toContain("web_fetch");
+    expect(system).toMatch(/summary.*one or two sentences/i);
+    expect(system).toMatch(/article/i);
+    expect(system).toMatch(/heading/);
+    expect(system).toMatch(/wall of text/i);
+  });
+
   it("states the window as a half-open interval", () => {
     const prompt = digestPrompt({
       context,
