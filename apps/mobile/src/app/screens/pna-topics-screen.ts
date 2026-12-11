@@ -1,23 +1,27 @@
 import { addTopic, digestTaskKey, generateDigest, type AppError } from "@pna/app";
 import { buildTree, dayNews, type DayNews, type TopicId } from "@pna/core";
 import { routeHref, type TopicFormValue } from "@pna/ui";
-import { css, html } from "lit";
+import { css, html, type PropertyValues } from "lit";
 import { ConnectedElement } from "../context.js";
-import { navigate } from "../router.js";
+import { close, navigate, replace } from "../router.js";
 import { NO_SETUP, setupAsker, type SetupView } from "../setup-view.js";
 import "@pna/ui";
 
-/** The root screen: every topic the user follows, and the way to add one. */
+/**
+ * The root screen: every topic the user follows, and the way to add one.
+ * The open form (`#/new`) and the folded branches (`#/?closed=`) come from the
+ * address, so a reload or Back keeps them.
+ */
 export class PnaTopicsScreen extends ConnectedElement {
   static override properties = {
-    _creating: { state: true },
-    _parentId: { state: true },
+    creating: { type: Boolean },
+    closed: { type: Array },
     _error: { state: true },
     _setup: { state: true },
   };
 
-  private declare _creating: boolean;
-  private declare _parentId: TopicId | null;
+  declare creating: boolean;
+  declare closed: readonly TopicId[];
   private declare _error: string;
   private declare _setup: SetupView;
   private readonly setupFor = setupAsker(this.ctx, (view) => {
@@ -26,8 +30,8 @@ export class PnaTopicsScreen extends ConnectedElement {
 
   constructor() {
     super();
-    this._creating = false;
-    this._parentId = null;
+    this.creating = false;
+    this.closed = [];
     this._error = "";
     this._setup = NO_SETUP;
   }
@@ -45,7 +49,7 @@ export class PnaTopicsScreen extends ConnectedElement {
 
   private save(value: TopicFormValue): void {
     const result = addTopic(this.ctx, {
-      parentId: this._parentId,
+      parentId: null,
       title: value.title,
       brief: value.brief,
       level: value.level,
@@ -58,15 +62,21 @@ export class PnaTopicsScreen extends ConnectedElement {
       return;
     }
     this._error = "";
-    this._creating = false;
-    navigate(routeHref({ name: "topic", topicId: result.value.id, tab: "news" }));
+    // The new topic takes the form's place in history: Back from it is the list.
+    replace(routeHref({ name: "topic", topicId: result.value.id, tab: "news" }));
   }
 
-  private readonly toggleCreating = (): void => {
-    this._creating = !this._creating;
-    this._parentId = null;
-    this.setupFor.reset();
-  };
+  /** A form opened afresh starts empty, with nothing proposed from a previous name. */
+  override willUpdate(changed: PropertyValues<this>): void {
+    if (changed.has("creating") && this.creating) {
+      this._error = "";
+      this.setupFor.reset();
+    }
+  }
+
+  private readonly openForm = (): void => navigate(routeHref({ name: "new-topic" }));
+
+  private readonly closeForm = (): void => close(routeHref({ name: "topics" }));
 
   /** Today for every topic, as the list and the day summary show it. */
   private today(): Readonly<Record<TopicId, DayNews>> {
@@ -100,13 +110,13 @@ export class PnaTopicsScreen extends ConnectedElement {
 
     return html`
       <pna-app-bar
-        heading=${this._creating ? "Новая тема" : "Мои темы"}
-        ?canGoBack=${this._creating}
-        @go-back=${this.toggleCreating}
+        heading=${this.creating ? "Новая тема" : "Мои темы"}
+        ?canGoBack=${this.creating}
+        @go-back=${this.closeForm}
       >
-        ${this._creating
+        ${this.creating
           ? null
-          : html`<ui-pencil-button slot="actions" @click=${this.toggleCreating}>Новая</ui-pencil-button>
+          : html`<ui-pencil-button slot="actions" @click=${this.openForm}>Новая</ui-pencil-button>
               <ui-icon-button
                 slot="actions"
                 icon="gear"
@@ -116,7 +126,7 @@ export class PnaTopicsScreen extends ConnectedElement {
       </pna-app-bar>
 
       <main>
-        ${this._creating
+        ${this.creating
           ? html`<pna-topic-form
               .error=${this._error}
               .setup=${this._setup.setup}
@@ -124,9 +134,7 @@ export class PnaTopicsScreen extends ConnectedElement {
               .setupError=${this._setup.error}
               @setup-request=${(e: CustomEvent<string>) => void this.setupFor.ask({ kind: "topic", title: e.detail })}
               @topic-save=${(e: CustomEvent<TopicFormValue>) => this.save(e.detail)}
-              @topic-cancel=${() => {
-                this._creating = false;
-              }}
+              @topic-cancel=${this.closeForm}
             ></pna-topic-form>`
           : html`<div>
               ${tree.length > 0
@@ -140,12 +148,12 @@ export class PnaTopicsScreen extends ConnectedElement {
               <pna-topic-tree
                 .nodes=${tree}
                 .today=${today}
+                .collapsed=${this.closed}
+                @tree-collapse=${(e: CustomEvent<readonly TopicId[]>) =>
+                  replace(routeHref({ name: "topics", closed: e.detail }))}
                 @topic-open=${(e: CustomEvent<TopicId>) =>
                   navigate(routeHref({ name: "topic", topicId: e.detail, tab: "news" }))}
-                @topic-create=${() => {
-                  this._creating = true;
-                  this.setupFor.reset();
-                }}
+                @topic-create=${this.openForm}
               ></pna-topic-tree>
             </div>`}
       </main>

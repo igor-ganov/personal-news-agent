@@ -38,13 +38,31 @@ describe("pna-source-list", () => {
     expect(queryAll(element, "pna-source-item")).toHaveLength(1);
   });
 
-  it("reveals the blacklist on demand so it can be undone", async () => {
+  it("asks to reveal the blacklist, and shows it while the screen says so", async () => {
     const element = await render([source("a"), source("c", "blacklisted")]);
     expect(text(element)).toContain("Показать блеклист");
+    const asked = capture<boolean>(element, "source-blocked");
 
-    const toggle = queryAll(element, ".toggle ui-button")[0] ?? null;
-    await click(element, toggle);
+    await click(element, queryAll(element, ".toggle ui-button")[0] ?? null);
+    expect(asked).toEqual([true]);
+    expect(queryAll(element, "pna-source-item")).toHaveLength(1);
+
+    element.showBlocked = true;
+    await element.updateComplete;
     expect(queryAll(element, "pna-source-item")).toHaveLength(2);
+  });
+
+  it("asks to open the form for a source by hand, and shows it while the screen says so", async () => {
+    const element = await render([source("a")]);
+    const asked = capture<boolean>(element, "source-form");
+    const open = queryAll<HTMLElement>(element, "ui-button").find((b) => b.textContent?.includes("Добавить"));
+    await click(element, open ?? null);
+    expect(asked).toEqual([true]);
+    expect(query(element, "ui-field")).toBeNull();
+
+    element.adding = true;
+    await element.updateComplete;
+    expect(query(element, "ui-field")).not.toBeNull();
   });
 
   it("does not mention a blacklist when there is none", async () => {
@@ -59,11 +77,13 @@ describe("pna-source-list", () => {
     expect(events).toHaveLength(1);
   });
 
-  it("collects a hand-written source and closes the form", async () => {
+  it("collects a hand-written source and asks to close the form", async () => {
     const element = await render([]);
+    element.adding = true;
+    await element.updateComplete;
     const events = capture<UserSourceDraft>(element, "source-add");
+    const closed = capture<boolean>(element, "source-form");
 
-    await click(element, queryAll(element, "ui-button")[1] ?? null);
     const fields = queryAll(element, "ui-field");
     fields[0]!.dispatchEvent(new CustomEvent("field-input", { detail: "Мой блог", bubbles: true, composed: true }));
     fields[1]!.dispatchEvent(
@@ -75,7 +95,7 @@ describe("pna-source-list", () => {
     await click(element, add);
 
     expect(events).toEqual([{ title: "Мой блог", url: "example.com/feed" }]);
-    expect(query(element, ".add")).toBeNull();
+    expect(closed).toEqual([false]);
   });
 
   it("passes a status change up from a row", async () => {

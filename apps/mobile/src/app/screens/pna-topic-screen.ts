@@ -28,6 +28,7 @@ import {
   childrenOf,
   draftLessonMinutes,
   topicOverview,
+  type DigestId,
   type DigestPeriod,
   type PlanEdit,
   type ProgramDraft,
@@ -49,11 +50,12 @@ import {
   type ProgramTaskView,
   type SourceStatusChange,
   type TopicFormValue,
+  type TopicRoute,
   type TopicTab,
 } from "@pna/ui";
-import { css, html, type TemplateResult } from "lit";
+import { css, html, type PropertyValues, type TemplateResult } from "lit";
 import { ConnectedElement } from "../context.js";
-import { navigate } from "../router.js";
+import { close, navigate, replace, replaceWithin } from "../router.js";
 import { NO_SETUP, setupAsker, type SetupAsker, type SetupView } from "../setup-view.js";
 import "@pna/ui";
 
@@ -64,7 +66,6 @@ const TABS = [
   { id: "about", label: "О теме" },
 ];
 
-type SkillsMode = "list" | "wizard";
 
 const PERIODS: readonly DigestPeriod[] = ["day", "week", "month", "year"];
 
@@ -99,31 +100,24 @@ const PLAN_LABEL: Readonly<Record<ContinuationMode, (bases: readonly string[], g
  */
 export class PnaTopicScreen extends ConnectedElement {
   static override properties = {
-    topicId: { type: String },
-    tab: { type: String },
+    route: { type: Object },
     _ideas: { state: true },
     _setup: { state: true },
-    _addingSubtopic: { state: true },
-    _mode: { state: true },
     _edited: { state: true },
     _planError: { state: true },
-    _editing: { state: true },
     _formError: { state: true },
     _confirmingDelete: { state: true },
   };
 
-  declare topicId: TopicId;
-  declare tab: TopicTab;
-  private declare _mode: SkillsMode;
+  /** Which topic, which tab, and what is open on it — all from the address. */
+  declare route: TopicRoute;
   /** The user's edits to the plan that came back, before they commit it. */
   private declare _edited: ProgramDraft | null;
   private declare _planError: string;
-  private declare _editing: boolean;
   private declare _formError: string;
   private declare _ideas: Readonly<Record<SuggestionKind, IdeasState>>;
   /** Settings proposed for the name typed on the open card: a subtopic, or a skill goal. */
   private declare _setup: Readonly<Record<SetupKind, SetupView>>;
-  private declare _addingSubtopic: boolean;
   /** Deleting a topic takes everything under it, so it asks once more inline. */
   private declare _confirmingDelete: boolean;
   private readonly setupFor: Readonly<Record<SetupKind, SetupAsker>> = {
@@ -134,16 +128,45 @@ export class PnaTopicScreen extends ConnectedElement {
 
   constructor() {
     super();
-    this.tab = "news";
-    this._mode = "list";
+    this.route = { name: "topic", topicId: "" as TopicId, tab: "news" };
     this._edited = null;
     this._planError = "";
-    this._editing = false;
     this._formError = "";
     this._ideas = { subtopic: NO_IDEAS, skill: NO_IDEAS };
     this._setup = { topic: NO_SETUP, skill: NO_SETUP };
-    this._addingSubtopic = false;
     this._confirmingDelete = false;
+  }
+
+  get topicId(): TopicId {
+    return this.route.topicId;
+  }
+
+  get tab(): TopicTab {
+    return this.route.tab;
+  }
+
+  /** The address of this topic with a tab and what is open on it. */
+  private at(tab: TopicTab, more: Partial<Pick<TopicRoute, "period" | "digestId" | "action">> = {}): string {
+    return routeHref({ name: "topic", topicId: this.topicId, tab, ...more });
+  }
+
+  /**
+   * Another topic starts clean; a form opened afresh starts with nothing
+   * proposed from the last one.
+   */
+  override willUpdate(changed: PropertyValues<this>): void {
+    const previous = changed.get("route");
+    if (!changed.has("route")) return;
+    if (previous?.topicId !== this.topicId) {
+      this._edited = null;
+      this._planError = "";
+      this._ideas = { subtopic: NO_IDEAS, skill: NO_IDEAS };
+      this._confirmingDelete = false;
+    }
+    if (previous?.action !== this.route.action) {
+      this._formError = "";
+      if (this.route.action === "new") this.setupFor[this.tab === "skills" ? "skill" : "topic"].reset();
+    }
   }
 
   static override styles = [iconCss, css`
@@ -253,14 +276,14 @@ export class PnaTopicScreen extends ConnectedElement {
     this._setup = { ...this._setup, [kind]: view };
   }
 
-  /** Opens the program wizard with nothing proposed yet. */
+  /** Opens the program wizard; it starts with nothing proposed (see willUpdate). */
   private openWizard(): void {
-    this.setupFor.skill.reset();
-    this._mode = "wizard";
+    navigate(this.at("skills", { action: "new" }));
   }
 
+  /** Tabs are places inside one screen: switching keeps one history entry, so Back leaves the topic. */
   private goTab(tab: string): void {
-    navigate(routeHref({ name: "topic", topicId: this.topicId, tab: tab as TopicTab }));
+    replaceWithin(this.at(tab as TopicTab), `#/t/${encodeURIComponent(this.topicId)}/`);
   }
 
   /* ------------------------------------------------------------- skills -- */
@@ -270,7 +293,7 @@ export class PnaTopicScreen extends ConnectedElement {
     this._edited = null;
     // Back to the list: the status card is what shows the plan being drafted,
     // and it is also what the screen opens on after a restart.
-    this._mode = "list";
+    close(this.at("skills"));
     void draftProgram(this.ctx, {
       topicId: this.topicId,
       intent: request.intent,
@@ -358,7 +381,7 @@ export class PnaTopicScreen extends ConnectedElement {
   private discardPlan(): void {
     this._edited = null;
     this._planError = "";
-    this._mode = "list";
+    if (this.route.action) replace(this.at("skills"));
     void dismissJob(this.ctx, programTaskKey(this.topicId));
   }
 
@@ -405,7 +428,7 @@ export class PnaTopicScreen extends ConnectedElement {
 
     // A plan being drafted is never hidden behind the wizard: one request at a
     // time, and its status card is the only place it shows.
-    if (this._mode === "wizard" && task.kind !== "running") {
+    if (this.route.action === "new" && task.kind !== "running") {
       return html`<pna-program-wizard
         .availableBases=${(overview?.programs ?? []).map((p) => p.program)}
         .startDay=${this.ctx.deps.clock.now().slice(0, 10)}
@@ -446,7 +469,7 @@ export class PnaTopicScreen extends ConnectedElement {
     const children = childrenOf(state.topics, this.topicId);
 
     return html`<div>
-      ${this._editing
+      ${this.route.action === "edit"
         ? html`<pna-topic-form
             .topic=${topic}
             .error=${this._formError}
@@ -462,18 +485,14 @@ export class PnaTopicScreen extends ConnectedElement {
                 return;
               }
               this._formError = "";
-              this._editing = false;
+              close(this.at("about"));
             }}
-            @topic-cancel=${() => {
-              this._editing = false;
-            }}
+            @topic-cancel=${() => close(this.at("about"))}
           ></pna-topic-form>`
         : html`<div class="section">
             <h3>Что интересно</h3>
             <p class="brief">${topic.brief || "Описание не заполнено"}</p>
-            <ui-button size="sm" @click=${() => {
-              this._editing = true;
-            }}
+            <ui-button size="sm" @click=${() => navigate(this.at("about", { action: "edit" }))}
               >Редактировать тему</ui-button
             >
           </div>`}
@@ -491,15 +510,11 @@ export class PnaTopicScreen extends ConnectedElement {
             </button>
           `,
         )}
-        ${this._addingSubtopic
+        ${this.route.action === "new"
           ? this.renderSubtopicForm(topic.title)
           : html`<ui-pencil-button
               class="add"
-              @click=${() => {
-                this._formError = "";
-                this.setupFor.topic.reset();
-                this._addingSubtopic = true;
-              }}
+              @click=${() => navigate(this.at("about", { action: "new" }))}
               >Добавить подтему</ui-pencil-button
             >`}
       </div>
@@ -552,9 +567,7 @@ export class PnaTopicScreen extends ConnectedElement {
       @setup-request=${(e: CustomEvent<string>) =>
         void this.setupFor.topic.ask({ kind: "topic", title: e.detail, topicId: this.topicId })}
       @topic-save=${(e: CustomEvent<TopicFormValue>) => this.createSubtopic(e.detail)}
-      @topic-cancel=${() => {
-        this._addingSubtopic = false;
-      }}
+      @topic-cancel=${() => close(this.at("about"))}
     ></pna-topic-form>`;
   }
 
@@ -572,9 +585,9 @@ export class PnaTopicScreen extends ConnectedElement {
       return;
     }
     this._formError = "";
-    this._addingSubtopic = false;
     this.setIdeas("subtopic", NO_IDEAS);
-    navigate(routeHref({ name: "topic", topicId: result.value.id, tab: "news" }));
+    // The new subtopic takes the form's place in history: Back from it is this topic.
+    replace(routeHref({ name: "topic", topicId: result.value.id, tab: "news" }));
   }
 
   /* -------------------------------------------------------------- render -- */
@@ -602,8 +615,21 @@ export class PnaTopicScreen extends ConnectedElement {
             busy.map((period) => [period, this.taskSteps(digestTaskKey(this.topicId, period), "digest")]),
           )}
           .error=${errors[0] ?? ""}
-          @digest-request=${(e: CustomEvent<DigestPeriod>) =>
-            void generateDigest(this.ctx, { topicId: this.topicId, period: e.detail })}
+          .period=${this.route.period ?? "day"}
+          .selected=${this.route.digestId ?? ""}
+          @digest-period=${(e: CustomEvent<DigestPeriod>) => replace(this.at("news", { period: e.detail }))}
+          @digest-select=${(e: CustomEvent<string>) =>
+            replace(
+              this.at("news", {
+                period: this.route.period ?? "day",
+                ...(e.detail ? { digestId: e.detail as DigestId } : {}),
+              }),
+            )}
+          @digest-request=${(e: CustomEvent<DigestPeriod>) => {
+            // The fresh digest shows as soon as it lands: nothing older stays pinned.
+            replace(this.at("news", { period: e.detail }));
+            void generateDigest(this.ctx, { topicId: this.topicId, period: e.detail });
+          }}
         ></pna-digest-panel>`;
       }
 
@@ -615,6 +641,12 @@ export class PnaTopicScreen extends ConnectedElement {
           .since=${this.taskSince(key)}
           .steps=${this.taskSteps(key, "sources")}
           .error=${this.taskError(key)}
+          ?adding=${this.route.action === "add"}
+          ?showBlocked=${this.route.action === "blocked"}
+          @source-form=${(e: CustomEvent<boolean>) =>
+            e.detail ? navigate(this.at("sources", { action: "add" })) : close(this.at("sources"))}
+          @source-blocked=${(e: CustomEvent<boolean>) =>
+            e.detail ? navigate(this.at("sources", { action: "blocked" })) : close(this.at("sources"))}
           @source-refresh=${() =>
             void refreshTopicSources(this.ctx, this.topicId, { force: true })}
           @source-add=${(e: CustomEvent<UserSourceDraft>) => {

@@ -19,21 +19,22 @@ export class PnaTopicTree extends LitElement {
     nodes: { type: Array },
     selected: { type: String },
     today: { type: Object },
-    _collapsed: { state: true },
+    collapsed: { type: Array },
   };
 
   declare nodes: readonly TopicNode[];
   declare selected: string;
   /** What each topic holds for today; a topic missing here shows no news line. */
   declare today: Readonly<Partial<Record<string, DayNews>>>;
-  private declare _collapsed: ReadonlySet<string>;
+  /** Folded branches; the screen keeps them in its address and answers `tree-collapse`. */
+  declare collapsed: readonly string[];
 
   constructor() {
     super();
     this.nodes = [];
     this.selected = "";
     this.today = {};
-    this._collapsed = new Set();
+    this.collapsed = [];
   }
 
   static override styles = [
@@ -119,15 +120,14 @@ export class PnaTopicTree extends LitElement {
   ];
 
   private toggle(id: string): void {
-    const next = new Set(this._collapsed);
-    if (!next.delete(id)) next.add(id);
-    this._collapsed = next;
+    const folded = this.collapsed.includes(id);
+    emit<readonly string[]>(this, "tree-collapse", folded ? this.collapsed.filter((other) => other !== id) : [...this.collapsed, id]);
   }
 
   private renderNode(node: TopicNode): TemplateResult {
     const id = node.topic.id;
     const hasChildren = node.children.length > 0;
-    const collapsed = this._collapsed.has(id);
+    const collapsed = this.collapsed.includes(id);
     const news = this.today[id];
     const meta = [
       news?.kind === "ready" ? `За день: ${formatNews(news.items)}` : news ? "За день ещё не собрано" : "",

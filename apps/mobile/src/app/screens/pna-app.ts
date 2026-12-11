@@ -67,17 +67,18 @@ export class PnaApp extends LitElement {
   private renderScreen(): TemplateResult {
     switch (this._route.name) {
       case "topics":
-        return html`<pna-topics-screen></pna-topics-screen>`;
+        return html`<pna-topics-screen .closed=${this._route.closed ?? []}></pna-topics-screen>`;
+      case "new-topic":
+        return html`<pna-topics-screen creating></pna-topics-screen>`;
       case "topic":
-        return html`<pna-topic-screen
-          .topicId=${this._route.topicId}
-          .tab=${this._route.tab}
-          @go-back=${() => goBack()}
-        ></pna-topic-screen>`;
+        return html`<pna-topic-screen .route=${this._route} @go-back=${() => goBack()}></pna-topic-screen>`;
       case "program":
         return html`<pna-program-screen .programId=${this._route.programId}></pna-program-screen>`;
       case "lesson":
-        return html`<pna-lesson-screen .lessonId=${this._route.lessonId}></pna-lesson-screen>`;
+        return html`<pna-lesson-screen
+          .lessonId=${this._route.lessonId}
+          ?quiz=${this._route.quiz === true}
+        ></pna-lesson-screen>`;
       case "article":
         return html`<pna-article-screen
           .digestId=${this._route.digestId}

@@ -52,57 +52,53 @@ describe("pna-digest-panel — история", () => {
     expect(query(element, ".history")).toBeNull();
   });
 
-  it("opens an older digest with its full content", async () => {
+  it("asks to open an older digest, and shows the one the screen hands back", async () => {
     const element = await render({ digests: { day: [newest, middle, oldest] } });
+    const asked = capture<string>(element, "digest-select");
     await click(element, queryAll(element, ".history-items ui-chip")[2] ?? null);
-    expect(openHeadline(element)).toBe("Заголовок d1");
-  });
+    expect(asked).toEqual(["d1"]);
 
-  it("keeps the chosen digest when the list is re-rendered unchanged", async () => {
-    const element = await render({ digests: { day: [newest, middle, oldest] } });
-    await click(element, queryAll(element, ".history-items ui-chip")[2] ?? null);
-
-    element.digests = { day: [newest, middle, oldest] };
+    element.selected = "d1";
     await element.updateComplete;
     expect(openHeadline(element)).toBe("Заголовок d1");
   });
 
-  it("jumps to a freshly generated digest", async () => {
+  it("choosing the newest asks for no particular digest, so a fresh one shows as soon as it arrives", async () => {
+    const element = await render({ digests: { day: [newest, middle] }, selected: "d2" });
+    const asked = capture<string>(element, "digest-select");
+    await click(element, queryAll(element, ".history-items ui-chip")[0] ?? null);
+    expect(asked).toEqual([""]);
+  });
+
+  it("shows the newest while no digest is chosen, and when the chosen one was pruned away", async () => {
     const element = await render({ digests: { day: [middle, oldest] } });
-    await click(element, queryAll(element, ".history-items ui-chip")[1] ?? null);
-    expect(openHeadline(element)).toBe("Заголовок d1");
+    expect(openHeadline(element)).toBe("Заголовок d2");
 
     element.digests = { day: [newest, middle, oldest] };
     await element.updateComplete;
     expect(openHeadline(element)).toBe("Заголовок d3");
-  });
 
-  it("remembers the choice separately per period", async () => {
-    const week = digest("w1", "2026-08-18T09:00:00.000Z", "week");
-    const element = await render({ digests: { day: [newest, middle, oldest], week: [week] } });
-    await click(element, queryAll(element, ".history-items ui-chip")[2] ?? null);
-
-    await click(element, queryAll(element, ".periods ui-chip")[1] ?? null);
-    expect(openHeadline(element)).toBe("Заголовок w1");
-
-    await click(element, queryAll(element, ".periods ui-chip")[0] ?? null);
-    expect(openHeadline(element)).toBe("Заголовок d1");
-  });
-
-  it("falls back to the newest when the open digest was pruned away", async () => {
-    const element = await render({ digests: { day: [newest, middle, oldest] } });
-    await click(element, queryAll(element, ".history-items ui-chip")[2] ?? null);
-
-    element.digests = { day: [newest, middle] };
+    element.selected = "gone";
     await element.updateComplete;
     expect(openHeadline(element)).toBe("Заголовок d3");
+  });
+
+  it("asks for another period instead of switching on its own", async () => {
+    const week = digest("w1", "2026-08-18T09:00:00.000Z", "week");
+    const element = await render({ digests: { day: [newest], week: [week] } });
+    const asked = capture<DigestPeriod>(element, "digest-period");
+    await click(element, queryAll(element, ".periods ui-chip")[1] ?? null);
+    expect(asked).toEqual(["week"]);
+    expect(openHeadline(element)).toBe("Заголовок d3");
+
+    element.period = "week";
+    await element.updateComplete;
+    expect(openHeadline(element)).toBe("Заголовок w1");
   });
 
   it("asks for a digest for the period on screen", async () => {
-    const element = await render({ digests: { day: [newest] } });
+    const element = await render({ digests: { day: [newest] }, period: "month" });
     const events = capture<DigestPeriod>(element, "digest-request");
-
-    await click(element, queryAll(element, ".periods ui-chip")[2] ?? null);
     await click(element, query(element, ".ask ui-button"));
     expect(events).toEqual(["month"]);
   });

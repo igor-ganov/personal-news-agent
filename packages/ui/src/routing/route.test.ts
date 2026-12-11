@@ -10,7 +10,7 @@ describe("parseRoute", () => {
   });
 
   it("parses a topic with its tab", () => {
-    expect(parseRoute("#/t/topic_1?tab=skills")).toEqual({
+    expect(parseRoute("#/t/topic_1/skills")).toEqual({
       name: "topic",
       topicId: "topic_1",
       tab: "skills",
@@ -88,5 +88,62 @@ describe("article route", () => {
     expect(parseRoute("#/a/d1/x")).toEqual(HOME);
     expect(parseRoute("#/a/d1")).toEqual(HOME);
     expect(parseRoute("#/a/d1/-1")).toEqual(HOME);
+  });
+});
+
+describe("everything a screen shows lives in the path", () => {
+  const t = "topic_1" as TopicId;
+
+  it("puts the topic tab in the path, and still reads the old query links", () => {
+    expect(routeHref({ name: "topic", topicId: t, tab: "skills" })).toBe("#/t/topic_1/skills");
+    expect(parseRoute("#/t/topic_1/sources")).toEqual({ name: "topic", topicId: t, tab: "sources" });
+    expect(parseRoute("#/t/topic_1?tab=about")).toEqual({ name: "topic", topicId: t, tab: "about" });
+  });
+
+  it("keeps the news period and the digest being read", () => {
+    const route = { name: "topic", topicId: t, tab: "news", period: "week", digestId: "d 1" as DigestId } as const;
+    expect(routeHref(route)).toBe("#/t/topic_1/news/week/d%201");
+    expect(parseRoute(routeHref(route))).toEqual(route);
+    expect(parseRoute("#/t/topic_1/news/month")).toEqual({ name: "topic", topicId: t, tab: "news", period: "month" });
+  });
+
+  it("drops a period it does not know rather than guessing", () => {
+    expect(parseRoute("#/t/topic_1/news/decade")).toEqual({ name: "topic", topicId: t, tab: "news" });
+  });
+
+  it("keeps an open form: a new program, editing the topic, a new subtopic, adding a source, the blocked list", () => {
+    const actions = [
+      ["skills", "new"],
+      ["about", "edit"],
+      ["about", "new"],
+      ["sources", "add"],
+      ["sources", "blocked"],
+    ] as const;
+    for (const [tab, action] of actions) {
+      const route = { name: "topic", topicId: t, tab, action } as const;
+      expect(routeHref(route)).toBe(`#/t/topic_1/${tab}/${action}`);
+      expect(parseRoute(routeHref(route))).toEqual(route);
+    }
+  });
+
+  it("ignores an action the tab does not have", () => {
+    expect(parseRoute("#/t/topic_1/skills/edit")).toEqual({ name: "topic", topicId: t, tab: "skills" });
+  });
+
+  it("keeps the folded branches of the topic tree", () => {
+    const route = { name: "topics", closed: ["a/1" as TopicId, "b,c" as TopicId] } as const;
+    expect(routeHref(route)).toBe("#/?closed=a%2F1,b%2Cc");
+    expect(parseRoute(routeHref(route))).toEqual(route);
+    expect(routeHref({ name: "topics", closed: [] })).toBe("#/");
+    expect(parseRoute("#/?closed=")).toEqual(HOME);
+  });
+
+  it("keeps the new-topic form and the open quiz", () => {
+    expect(parseRoute("#/new")).toEqual({ name: "new-topic" });
+    expect(routeHref({ name: "new-topic" })).toBe("#/new");
+    const quiz = { name: "lesson", lessonId: "l1" as LessonId, quiz: true } as const;
+    expect(routeHref(quiz)).toBe("#/l/l1/quiz");
+    expect(parseRoute("#/l/l1/quiz")).toEqual(quiz);
+    expect(parseRoute("#/l/l1")).toEqual({ name: "lesson", lessonId: "l1" });
   });
 });

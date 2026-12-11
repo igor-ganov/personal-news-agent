@@ -22,8 +22,8 @@ export class PnaSourceList extends LitElement {
     since: { type: String },
     steps: { type: Array },
     error: { type: String },
-    _showBlacklist: { state: true },
-    _adding: { state: true },
+    showBlocked: { type: Boolean },
+    adding: { type: Boolean },
     _title: { state: true },
     _url: { state: true },
   };
@@ -35,8 +35,10 @@ export class PnaSourceList extends LitElement {
   /** What the running search is doing, current step first. */
   declare steps: readonly string[];
   declare error: string;
-  private declare _showBlacklist: boolean;
-  private declare _adding: boolean;
+  /** The blacklist is open; the screen keeps it in its address and answers `source-blocked`. */
+  declare showBlocked: boolean;
+  /** The form for a source by hand is open; the screen answers `source-form`. */
+  declare adding: boolean;
   private declare _title: string;
   private declare _url: string;
 
@@ -47,8 +49,8 @@ export class PnaSourceList extends LitElement {
     this.since = "";
     this.steps = [];
     this.error = "";
-    this._showBlacklist = false;
-    this._adding = false;
+    this.showBlocked = false;
+    this.adding = false;
     this._title = "";
     this._url = "";
   }
@@ -98,7 +100,7 @@ export class PnaSourceList extends LitElement {
     emit<UserSourceDraft>(this, "source-add", { title: this._title, url: this._url });
     this._title = "";
     this._url = "";
-    this._adding = false;
+    emit<boolean>(this, "source-form", false);
   }
 
   override render() {
@@ -126,7 +128,7 @@ export class PnaSourceList extends LitElement {
             </header>`}
         ${this.error ? html`<ui-notice tone="error" .message=${this.error}></ui-notice>` : null}
 
-        ${this._adding
+        ${this.adding
           ? html`
               <div class="add">
                 <ui-field
@@ -142,14 +144,14 @@ export class PnaSourceList extends LitElement {
                   @field-input=${(e: CustomEvent<string>) => (this._url = e.detail)}
                 ></ui-field>
                 <div class="add-actions">
-                  <ui-button size="sm" @click=${() => (this._adding = false)}>Отмена</ui-button>
+                  <ui-button size="sm" @click=${() => emit<boolean>(this, "source-form", false)}>Отмена</ui-button>
                   <ui-button size="sm" variant="primary" @click=${() => this.submitNew()}
                     >Добавить</ui-button
                   >
                 </div>
               </div>
             `
-          : html`<ui-button size="sm" @click=${() => (this._adding = true)}
+          : html`<ui-button size="sm" @click=${() => emit<boolean>(this, "source-form", true)}
               >Добавить свой источник</ui-button
             >`}
 
@@ -167,13 +169,13 @@ export class PnaSourceList extends LitElement {
                 <ui-button
                   size="sm"
                   variant="ghost"
-                  @click=${() => (this._showBlacklist = !this._showBlacklist)}
+                  @click=${() => emit<boolean>(this, "source-blocked", !this.showBlocked)}
                 >
-                  ${this._showBlacklist ? "Скрыть" : "Показать"} блеклист
+                  ${this.showBlocked ? "Скрыть" : "Показать"} блеклист
                   (${blacklisted.length})
                 </ui-button>
               </div>
-              ${this._showBlacklist
+              ${this.showBlocked
                 ? blacklisted.map(
                     (source) => html`<pna-source-item .source=${source}></pna-source-item>`,
                   )

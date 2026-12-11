@@ -46,6 +46,13 @@ export const LABELS = {
   mockHeading: "Что изменилось",
   mockFigure: "2×",
   openSource: "Открыть первоисточник",
+  periodWeek: "Неделя",
+  addOwnSource: "Добавить свой источник",
+  sourceUrlField: "Ссылка",
+  editTopic: "Редактировать тему",
+  cancel: "Отмена",
+  myTopics: "Мои темы",
+  newTopicHeading: "Новая тема",
 } as const;
 
 /** The six topics the fresh-start migration prepares, as the list shows them. */

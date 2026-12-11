@@ -19,24 +19,25 @@ import {
 import { routeHref } from "@pna/ui";
 import { css, html } from "lit";
 import { ConnectedElement } from "../context.js";
-import { goBack, navigate } from "../router.js";
+import { close, goBack, navigate } from "../router.js";
 import "@pna/ui";
 
 /** One session: the lecture, then the self-check. */
 export class PnaLessonScreen extends ConnectedElement {
   static override properties = {
     lessonId: { type: String },
-    _showQuiz: { state: true },
+    quiz: { type: Boolean },
     _result: { state: true },
   };
 
   declare lessonId: LessonId;
-  private declare _showQuiz: boolean;
+  /** The self-check is open instead of the lecture (`#/l/<id>/quiz`). */
+  declare quiz: boolean;
   private declare _result: ReturnType<typeof submitQuiz> | null;
 
   constructor() {
     super();
-    this._showQuiz = false;
+    this.quiz = false;
     this._result = null;
   }
 
@@ -50,19 +51,17 @@ export class PnaLessonScreen extends ConnectedElement {
     }
   `;
 
+  /** A quiz opened afresh — by a tap, a link or a reload — starts unanswered and is written if missing. */
   override updated(changed: Map<string, unknown>): void {
-    if (changed.has("lessonId")) {
-      this._showQuiz = false;
-      this._result = null;
+    if (!changed.has("lessonId") && !changed.has("quiz")) return;
+    this._result = null;
+    if (this.quiz && !quizOfLesson(this.ctx.store.getState(), this.lessonId) && !this.isBusy(quizTaskKey(this.lessonId))) {
+      void generateQuiz(this.ctx, this.lessonId);
     }
   }
 
-  private openQuiz(): void {
-    this._showQuiz = true;
-    this._result = null;
-    if (!quizOfLesson(this.ctx.store.getState(), this.lessonId)) {
-      void generateQuiz(this.ctx, this.lessonId);
-    }
+  private lecture(): string {
+    return routeHref({ name: "lesson", lessonId: this.lessonId });
   }
 
   override render() {
@@ -87,8 +86,8 @@ export class PnaLessonScreen extends ConnectedElement {
         subtitle=${program.title}
         canGoBack
         @go-back=${() => {
-          if (this._showQuiz) {
-            this._showQuiz = false;
+          if (this.quiz) {
+            close(this.lecture());
             return;
           }
           navigate(routeHref({ name: "program", programId: program.id }));
@@ -99,14 +98,15 @@ export class PnaLessonScreen extends ConnectedElement {
           size="sm"
           variant="ghost"
           @click=${() => {
-            this._showQuiz = !this._showQuiz;
+            if (this.quiz) close(this.lecture());
+            else navigate(routeHref({ name: "lesson", lessonId: this.lessonId, quiz: true }));
           }}
-          >${this._showQuiz ? "К лекции" : "Тест"}</ui-button
+          >${this.quiz ? "К лекции" : "Тест"}</ui-button
         >
       </pna-app-bar>
 
       <main>
-        ${this._showQuiz
+        ${this.quiz
           ? html`<pna-quiz-view
               .quiz=${quiz}
               .result=${this._result?.ok ? this._result.value.result : null}
@@ -138,7 +138,7 @@ export class PnaLessonScreen extends ConnectedElement {
                 markLesson(this.ctx, this.lessonId, e.detail)}
               @lesson-open=${(e: CustomEvent<LessonId>) =>
                 navigate(routeHref({ name: "lesson", lessonId: e.detail }))}
-              @quiz-open=${() => this.openQuiz()}
+              @quiz-open=${() => navigate(routeHref({ name: "lesson", lessonId: this.lessonId, quiz: true }))}
             ></pna-lesson-view>`}
       </main>
     `;

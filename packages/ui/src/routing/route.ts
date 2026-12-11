@@ -1,14 +1,38 @@
-import type { DigestId, LessonId, ProgramId, TopicId } from "@pna/core";
+import { DIGEST_PERIODS, type DigestId, type DigestPeriod, type LessonId, type ProgramId, type TopicId } from "@pna/core";
 
 export const TOPIC_TABS = ["news", "skills", "sources", "about"] as const;
 export type TopicTab = (typeof TOPIC_TABS)[number];
 
-/** Every screen the app can be on, as a value. */
+/** A form or list open on a topic tab, kept in the path so a reload or Back returns to it. */
+export type TopicAction = "new" | "edit" | "add" | "blocked";
+
+/** What each tab can have open. */
+const TAB_ACTIONS: Readonly<Record<TopicTab, readonly TopicAction[]>> = {
+  news: [],
+  skills: ["new"],
+  sources: ["add", "blocked"],
+  about: ["edit", "new"],
+};
+
+export interface TopicRoute {
+  readonly name: "topic";
+  readonly topicId: TopicId;
+  readonly tab: TopicTab;
+  /** News tab: the period on screen; absent means the screen's default. */
+  readonly period?: DigestPeriod;
+  /** News tab: an older digest the user chose; absent means the newest. */
+  readonly digestId?: DigestId;
+  readonly action?: TopicAction;
+}
+
+/** Every screen the app can be on, as a value — including what is open on it. */
 export type Route =
-  | { readonly name: "topics" }
-  | { readonly name: "topic"; readonly topicId: TopicId; readonly tab: TopicTab }
+  /** The topic list; `closed` names the branches folded in its tree. */
+  | { readonly name: "topics"; readonly closed?: readonly TopicId[] }
+  | { readonly name: "new-topic" }
+  | TopicRoute
   | { readonly name: "program"; readonly programId: ProgramId }
-  | { readonly name: "lesson"; readonly lessonId: LessonId }
+  | { readonly name: "lesson"; readonly lessonId: LessonId; readonly quiz?: true }
   /** One item of a digest, by its place in the whole digest. */
   | { readonly name: "article"; readonly digestId: DigestId; readonly index: number }
   | { readonly name: "settings" }
@@ -16,44 +40,69 @@ export type Route =
 
 export const HOME: Route = { name: "topics" };
 
-const isTab = (value: string): value is TopicTab =>
-  (TOPIC_TABS as readonly string[]).includes(value);
+const isTab = (value: string): value is TopicTab => (TOPIC_TABS as readonly string[]).includes(value);
+
+const isPeriod = (value: string): value is DigestPeriod => (DIGEST_PERIODS as readonly string[]).includes(value);
+
+const actionOf = (tab: TopicTab, value: string): TopicAction | undefined =>
+  TAB_ACTIONS[tab].find((action) => action === value);
+
+/** The tab's own segments: the news period and digest, or an open form. */
+const topicRoute = (topicId: TopicId, tab: TopicTab, rest: readonly string[]): TopicRoute => {
+  const [first = "", second = ""] = rest;
+  if (tab === "news") {
+    const period = isPeriod(first) ? first : undefined;
+    return {
+      name: "topic",
+      topicId,
+      tab,
+      ...(period ? { period } : {}),
+      ...(period && second ? { digestId: decodeURIComponent(second) as DigestId } : {}),
+    };
+  }
+  const action = actionOf(tab, first);
+  return { name: "topic", topicId, tab, ...(action ? { action } : {}) };
+};
 
 /**
  * Parses a location hash into a route. Anything unrecognised falls back to the
  * topic list rather than rendering an error screen — a bad link should not
- * strand the user.
+ * strand the user. Links from before the tab moved into the path (`?tab=`)
+ * still open the tab they named.
  */
 export const parseRoute = (hash: string): Route => {
   const clean = hash.replace(/^#/, "").replace(/^\//, "");
   const [path = "", query = ""] = clean.split("?");
   const segments = path.split("/").filter((s) => s.length > 0);
-  const params = new URLSearchParams(query);
+  const [head, id, ...rest] = segments;
 
-  if (segments.length === 0) return HOME;
-
-  switch (segments[0]) {
+  switch (head) {
+    case undefined: {
+      // Read raw: each id is escaped on its own, so a comma inside one stays escaped.
+      const raw = query.split("&").find((pair) => pair.startsWith("closed="))?.slice("closed=".length) ?? "";
+      const closed = raw
+        .split(",")
+        .filter((part) => part.length > 0)
+        .map((part) => decodeURIComponent(part) as TopicId);
+      return closed.length > 0 ? { name: "topics", closed } : HOME;
+    }
+    case "new":
+      return { name: "new-topic" };
     case "t": {
-      const id = segments[1];
       if (!id) return HOME;
-      const tab = params.get("tab") ?? "";
-      return {
-        name: "topic",
-        topicId: decodeURIComponent(id) as TopicId,
-        tab: isTab(tab) ? tab : "news",
-      };
+      const [tabSegment = "", ...tail] = rest;
+      const legacy = new URLSearchParams(query).get("tab") ?? "";
+      const tab = isTab(tabSegment) ? tabSegment : isTab(legacy) ? legacy : "news";
+      return topicRoute(decodeURIComponent(id) as TopicId, tab, isTab(tabSegment) ? tail : []);
     }
-    case "p": {
-      const id = segments[1];
+    case "p":
       return id ? { name: "program", programId: decodeURIComponent(id) as ProgramId } : HOME;
-    }
-    case "l": {
-      const id = segments[1];
-      return id ? { name: "lesson", lessonId: decodeURIComponent(id) as LessonId } : HOME;
-    }
+    case "l":
+      return id
+        ? { name: "lesson", lessonId: decodeURIComponent(id) as LessonId, ...(rest[0] === "quiz" ? { quiz: true as const } : {}) }
+        : HOME;
     case "a": {
-      const id = segments[1];
-      const place = segments[2] ?? "";
+      const place = rest[0] ?? "";
       return id && /^\d+$/.test(place)
         ? { name: "article", digestId: decodeURIComponent(id) as DigestId, index: Number(place) }
         : HOME;
@@ -67,16 +116,29 @@ export const parseRoute = (hash: string): Route => {
   }
 };
 
+const topicHref = (route: TopicRoute): string => {
+  const base = `#/t/${encodeURIComponent(route.topicId)}/${route.tab}`;
+  const tail =
+    route.tab === "news"
+      ? [route.period, route.period && route.digestId ? encodeURIComponent(route.digestId) : undefined]
+      : [route.action];
+  return [base, ...tail.filter((part): part is string => Boolean(part))].join("/");
+};
+
 export const routeHref = (route: Route): string => {
   switch (route.name) {
     case "topics":
-      return "#/";
+      return route.closed && route.closed.length > 0
+        ? `#/?closed=${route.closed.map(encodeURIComponent).join(",")}`
+        : "#/";
+    case "new-topic":
+      return "#/new";
     case "topic":
-      return `#/t/${encodeURIComponent(route.topicId)}?tab=${route.tab}`;
+      return topicHref(route);
     case "program":
       return `#/p/${encodeURIComponent(route.programId)}`;
     case "lesson":
-      return `#/l/${encodeURIComponent(route.lessonId)}`;
+      return `#/l/${encodeURIComponent(route.lessonId)}${route.quiz ? "/quiz" : ""}`;
     case "article":
       return `#/a/${encodeURIComponent(route.digestId)}/${route.index}`;
     case "settings":

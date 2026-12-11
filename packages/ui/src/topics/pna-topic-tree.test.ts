@@ -61,15 +61,20 @@ describe("pna-topic-tree", () => {
     expect(events).toEqual(["inference"]);
   });
 
-  it("collapses and expands a branch", async () => {
+  it("asks to fold a branch, and folds the branches the screen names", async () => {
     const element = await render(tree);
-    const twisty = queryAll(element, ".twisty")[0] ?? null;
+    const asked = capture<readonly string[]>(element, "tree-collapse");
+    await click(element, queryAll(element, ".twisty")[0] ?? null);
+    expect(asked).toHaveLength(1);
+    expect(queryAll(element, ".title")).toHaveLength(4);
 
-    await click(element, twisty);
+    element.collapsed = asked[0]!;
+    await element.updateComplete;
     expect(queryAll(element, ".title").map((n) => n.textContent)).toEqual(["ИИ", "Музыка"]);
 
+    const reopened = capture<readonly string[]>(element, "tree-collapse");
     await click(element, queryAll(element, ".twisty")[0] ?? null);
-    expect(queryAll(element, ".title")).toHaveLength(4);
+    expect(reopened).toEqual([[]]);
   });
 
   it("marks the selected topic", async () => {
