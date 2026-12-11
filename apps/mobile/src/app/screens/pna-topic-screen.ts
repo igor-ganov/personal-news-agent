@@ -26,10 +26,12 @@ import {
   calendarDay,
   capacityReport,
   childrenOf,
+  digestsOfTopic,
   draftLessonMinutes,
+  instantOf,
   topicOverview,
+  topicSince,
   type DigestId,
-  type DigestPeriod,
   type PlanEdit,
   type ProgramDraft,
   type ProgramId,
@@ -67,7 +69,6 @@ const TABS = [
 ];
 
 
-const PERIODS: readonly DigestPeriod[] = ["day", "week", "month", "year"];
 
 /** Ideas offered for one kind of card, as the screen holds them between taps. */
 interface IdeasState {
@@ -146,7 +147,7 @@ export class PnaTopicScreen extends ConnectedElement {
   }
 
   /** The address of this topic with a tab and what is open on it. */
-  private at(tab: TopicTab, more: Partial<Pick<TopicRoute, "period" | "digestId" | "action">> = {}): string {
+  private at(tab: TopicTab, more: Partial<Pick<TopicRoute, "digestId" | "action">> = {}): string {
     return routeHref({ name: "topic", topicId: this.topicId, tab, ...more });
   }
 
@@ -599,36 +600,21 @@ export class PnaTopicScreen extends ConnectedElement {
 
     switch (this.tab) {
       case "news": {
-        const busy = PERIODS.filter((period) => this.isBusy(digestTaskKey(this.topicId, period)));
-        const busySince = Object.fromEntries(
-          busy.map((period) => [period, this.taskSince(digestTaskKey(this.topicId, period))]),
-        );
-        const errors = PERIODS
-          .map((period) => this.taskError(digestTaskKey(this.topicId, period)))
-          .filter((message) => message.length > 0);
-
+        const key = digestTaskKey(this.topicId);
         return html`<pna-digest-panel
-          .digests=${overview.digests}
-          .busyPeriods=${busy}
-          .busySince=${busySince}
-          .busySteps=${Object.fromEntries(
-            busy.map((period) => [period, this.taskSteps(digestTaskKey(this.topicId, period), "digest")]),
-          )}
-          .error=${errors[0] ?? ""}
-          .period=${this.route.period ?? "day"}
+          .digests=${digestsOfTopic(state.digests, this.topicId)}
+          .since=${topicSince(state.digests, this.topicId, this.ctx.deps.clock.now())}
+          ?busy=${this.isBusy(key)}
+          .startedAt=${this.taskSince(key)}
+          .steps=${this.taskSteps(key, "digest")}
+          .error=${this.taskError(key)}
           .selected=${this.route.digestId ?? ""}
-          @digest-period=${(e: CustomEvent<DigestPeriod>) => replace(this.at("news", { period: e.detail }))}
           @digest-select=${(e: CustomEvent<string>) =>
-            replace(
-              this.at("news", {
-                period: this.route.period ?? "day",
-                ...(e.detail ? { digestId: e.detail as DigestId } : {}),
-              }),
-            )}
-          @digest-request=${(e: CustomEvent<DigestPeriod>) => {
+            replace(this.at("news", e.detail ? { digestId: e.detail as DigestId } : {}))}
+          @digest-request=${(e: CustomEvent<string>) => {
             // The fresh digest shows as soon as it lands: nothing older stays pinned.
-            replace(this.at("news", { period: e.detail }));
-            void generateDigest(this.ctx, { topicId: this.topicId, period: e.detail });
+            replace(this.at("news"));
+            void generateDigest(this.ctx, { topicId: this.topicId, since: instantOf(e.detail) });
           }}
         ></pna-digest-panel>`;
       }

@@ -22,9 +22,9 @@ test("the news is a feed of cards, and a card opens an article worth reading", a
   await withAuthenticator(page);
   await page.goto("/");
   await page.getByRole("button", { name: LABELS.newAccount }).click();
-  await queueJobs(page, () => page.getByRole("button", { name: LABELS.collectToday }).click(), SEEDED_TOPICS.length);
+  await page.getByRole("button", { name: new RegExp(`^${SEEDED_TOPICS[0]}`) }).click();
+  await queueJobs(page, () => page.getByRole("button", { name: LABELS.gatherNews }).click(), 1);
   await runCron(page);
-  await page.getByRole("button", { name: new RegExp(`^${SEEDED_TOPICS[0]}.*За день:`) }).click();
 
   // Every item is a card with a picture: a real poster, or a drawn stand-in.
   const cards = page.getByRole("link", { name: new RegExp(LABELS.mockItem) });

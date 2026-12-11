@@ -57,6 +57,8 @@ export interface Digest {
   readonly summary: string;
   readonly sections: readonly DigestSection[];
   readonly sourceIds: readonly SourceId[];
+  /** The feed request that gathered this digest along with every other topic's; absent for a topic's own. */
+  readonly batch?: string;
 }
 
 /** A digest as returned by a content provider, before it gets an id. */

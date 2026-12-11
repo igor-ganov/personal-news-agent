@@ -1,6 +1,5 @@
 import type {
   ContinuationMode,
-  DigestPeriod,
   Instant,
   SourceKind,
   SourceStatus,
@@ -8,20 +7,6 @@ import type {
 } from "@pna/core";
 
 /** All user-facing wording lives here, so screens stay free of stray strings. */
-
-export const PERIOD_LABEL: Record<DigestPeriod, string> = {
-  day: "День",
-  week: "Неделя",
-  month: "Месяц",
-  year: "Год",
-};
-
-export const PERIOD_QUESTION: Record<DigestPeriod, string> = {
-  day: "Собрать новости за день",
-  week: "Собрать новости за неделю",
-  month: "Собрать новости за месяц",
-  year: "Собрать новости за год",
-};
 
 export const STATUS_LABEL: Record<SourceStatus, string> = {
   active: "активен",

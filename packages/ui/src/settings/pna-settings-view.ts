@@ -1,7 +1,6 @@
-import { DIGEST_PERIODS, type DigestPeriod, type Settings } from "@pna/core";
+import type { Settings } from "@pna/core";
 import { css, html, LitElement } from "lit";
 import { emit } from "../events.js";
-import { PERIOD_LABEL } from "../format/labels.js";
 import { baseCss } from "../styles/tokens.js";
 import "../components/ui-button.js";
 import "../components/ui-check.js";
@@ -112,15 +111,6 @@ export class PnaSettingsView extends LitElement {
     emit<Partial<Settings>>(this, "settings-change", patch);
   }
 
-  private togglePeriod(period: DigestPeriod): void {
-    const current = this.settings.autoDigestPeriods;
-    this.patch({
-      autoDigestPeriods: current.includes(period)
-        ? current.filter((p) => p !== period)
-        : [...current, period],
-    });
-  }
-
   override render() {
     const settings = this.settings;
     if (!settings) return null;
@@ -195,22 +185,6 @@ export class PnaSettingsView extends LitElement {
           <p class="hint">Блеклист и добавленные вручную источники не трогаются.</p>
         </section>
 
-        <section>
-          <h3>Дайджесты по расписанию</h3>
-          <div class="chips">
-            ${DIGEST_PERIODS.map(
-              (period) => html`
-                <ui-chip
-                  selectable
-                  multiple
-                  ?selected=${settings.autoDigestPeriods.includes(period)}
-                  @click=${() => this.togglePeriod(period)}
-                  >${PERIOD_LABEL[period]}</ui-chip
-                >
-              `,
-            )}
-          </div>
-        </section>
       </div>
     `;
   }

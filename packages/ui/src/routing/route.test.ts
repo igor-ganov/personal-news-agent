@@ -100,15 +100,15 @@ describe("everything a screen shows lives in the path", () => {
     expect(parseRoute("#/t/topic_1?tab=about")).toEqual({ name: "topic", topicId: t, tab: "about" });
   });
 
-  it("keeps the news period and the digest being read", () => {
-    const route = { name: "topic", topicId: t, tab: "news", period: "week", digestId: "d 1" as DigestId } as const;
-    expect(routeHref(route)).toBe("#/t/topic_1/news/week/d%201");
+  it("keeps the digest being read", () => {
+    const route = { name: "topic", topicId: t, tab: "news", digestId: "d 1" as DigestId } as const;
+    expect(routeHref(route)).toBe("#/t/topic_1/news/d%201");
     expect(parseRoute(routeHref(route))).toEqual(route);
-    expect(parseRoute("#/t/topic_1/news/month")).toEqual({ name: "topic", topicId: t, tab: "news", period: "month" });
   });
 
-  it("drops a period it does not know rather than guessing", () => {
-    expect(parseRoute("#/t/topic_1/news/decade")).toEqual({ name: "topic", topicId: t, tab: "news" });
+  it("still opens links from when news had periods: the period is skipped, the digest kept", () => {
+    expect(parseRoute("#/t/topic_1/news/week/d1")).toEqual({ name: "topic", topicId: t, tab: "news", digestId: "d1" });
+    expect(parseRoute("#/t/topic_1/news/month")).toEqual({ name: "topic", topicId: t, tab: "news" });
   });
 
   it("keeps an open form: a new program, editing the topic, a new subtopic, adding a source, the blocked list", () => {
@@ -145,5 +145,15 @@ describe("everything a screen shows lives in the path", () => {
     expect(routeHref(quiz)).toBe("#/l/l1/quiz");
     expect(parseRoute("#/l/l1/quiz")).toEqual(quiz);
     expect(parseRoute("#/l/l1")).toEqual({ name: "lesson", lessonId: "l1" });
+  });
+});
+
+describe("the feed", () => {
+  it("has its own place, with the gathering being read", () => {
+    expect(routeHref({ name: "feed" })).toBe("#/feed");
+    expect(parseRoute("#/feed")).toEqual({ name: "feed" });
+    const route = { name: "feed", batch: "feed 1" } as const;
+    expect(routeHref(route)).toBe("#/feed/feed%201");
+    expect(parseRoute(routeHref(route))).toEqual(route);
   });
 });

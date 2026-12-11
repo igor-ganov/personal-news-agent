@@ -2,15 +2,17 @@ import {
   blacklistedHosts,
   err,
   feedableSources,
+  feedSince,
   ok,
-  periodWindow,
+  periodOf,
   sourcesOfTopic,
+  toEpochMs,
   topicContextOf,
+  topicSince,
   type DigestDraft,
-  type DigestPeriod,
+  type Instant,
   type Result,
   type TopicId,
-  type WindowMode,
 } from "@pna/core";
 import type { AppContext } from "../container.js";
 import { domainError, type AppError } from "../errors.js";
@@ -26,14 +28,14 @@ import { runGeneration, type Generation, type GenerationRequest } from "./jobs.j
  */
 export const DIGEST_HISTORY = 20;
 
-export const digestTaskKey = (topicId: TopicId, period: DigestPeriod): string =>
-  `digest:${topicId}:${period}`;
+export const digestTaskKey = (topicId: TopicId): string => `digest:${topicId}`;
 
 export interface GenerateDigestInput {
   readonly topicId: TopicId;
-  readonly period: DigestPeriod;
-  /** "Что нового за день" is rolling; a scheduled digest uses `calendar-previous`. */
-  readonly mode?: WindowMode;
+  /** "Новости с": defaults to where the topic's last digest ended. */
+  readonly since?: Instant;
+  /** The feed request this digest belongs to, when gathered for the feed. */
+  readonly batch?: string;
 }
 
 /**
@@ -52,16 +54,20 @@ export const digestRequest = (
   if (!context.ok) return err(domainError(context.error));
 
   const now = ctx.deps.clock.now();
+  const from = input.since ?? topicSince(state.digests, input.topicId, now);
+  if (toEpochMs(from) > toEpochMs(now)) return err(domainError("since-in-future"));
+
   const all = sourcesOfTopic(state.sources, input.topicId);
   const sources = feedableSources(all);
-  const window = periodWindow(input.period, now, input.mode ?? "rolling");
+  const window = { from, to: now };
+  const period = periodOf(window);
 
   return ok({
-    key: digestTaskKey(input.topicId, input.period),
+    key: digestTaskKey(input.topicId),
     kind: "digest",
     input: {
       context: context.value,
-      period: input.period,
+      period,
       window,
       sources,
       blockedHosts: blacklistedHosts(all),
@@ -69,9 +75,10 @@ export const digestRequest = (
     },
     meta: {
       topicId: input.topicId,
-      period: input.period,
+      period,
       window,
       sourceIds: sources.map((s) => s.id),
+      ...(input.batch ? { batch: input.batch } : {}),
     },
   });
 };
@@ -90,4 +97,21 @@ export const generateDigest = async (
   const request = digestRequest(ctx, input);
   if (!request.ok) return request;
   return runGeneration(ctx, request.value);
+};
+
+/**
+ * The feed: every topic gathered over one shared window — since where the last
+ * feed ended, or a chosen moment — and marked as one batch, which the feed
+ * screen then merges. Topics run side by side; one failing does not stop the rest.
+ */
+export const generateFeed = (
+  ctx: AppContext,
+  since?: Instant,
+): Promise<Result<Generation<DigestDraft>, AppError>[]> => {
+  const state = ctx.store.getState();
+  const from = since ?? feedSince(state.digests, ctx.deps.clock.now());
+  const batch = ctx.deps.ids.next("feed");
+  return Promise.all(
+    Object.values(state.topics).map((topic) => generateDigest(ctx, { topicId: topic.id, since: from, batch })),
+  );
 };

@@ -2,7 +2,7 @@ import { articleAt, type DigestId } from "@pna/core";
 import { routeHref } from "@pna/ui";
 import { css, html } from "lit";
 import { ConnectedElement } from "../context.js";
-import { navigate } from "../router.js";
+import { goBack } from "../router.js";
 import "@pna/ui";
 
 /** One news item of a digest, read in full. */
@@ -27,9 +27,10 @@ export class PnaArticleScreen extends ConnectedElement {
 
   override render() {
     const open = articleAt(this.ctx.store.getState().digests, this.digestId, this.index);
-    // Back always lands on the feed the article came from, even when the app was opened on the article.
+    // Back returns to the feed the article was opened from, a topic's or the common one;
+    // opened cold, it lands on the topic's news.
     const back = (): void =>
-      navigate(open ? routeHref({ name: "topic", topicId: open.digest.topicId, tab: "news" }) : "#/");
+      goBack(open ? routeHref({ name: "topic", topicId: open.digest.topicId, tab: "news" }) : "#/");
 
     return html`
       <pna-app-bar heading=${open?.item.sourceTitle || "Статья"} canGoBack @go-back=${back}></pna-app-bar>

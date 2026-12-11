@@ -10,8 +10,6 @@ import {
   formatSources,
   formatWeeks,
   formatWindow,
-  PERIOD_LABEL,
-  PERIOD_QUESTION,
 } from "./labels.js";
 
 describe("dates", () => {
@@ -59,11 +57,6 @@ describe("Russian plurals", () => {
 });
 
 describe("labels", () => {
-  it("names every digest period", () => {
-    expect(Object.keys(PERIOD_LABEL)).toEqual(["day", "week", "month", "year"]);
-    expect(PERIOD_QUESTION.week).toBe("Собрать новости за неделю");
-  });
-
   it("rounds percentages", () => {
     expect(formatPercent(0)).toBe("0%");
     expect(formatPercent(1 / 3)).toBe("33%");

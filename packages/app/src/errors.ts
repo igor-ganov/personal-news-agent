@@ -22,6 +22,7 @@ const DOMAIN_MESSAGES: Readonly<Record<string, string>> = {
   "sessions-out-of-range": "Занятий в неделю может быть от 1 до 7",
   "minutes-out-of-range": "Длительность занятия — от 10 до 240 минут",
   "no-lesson-content": "Сначала нужно сгенерировать лекцию",
+  "since-in-future": "Время «с» должно быть в прошлом",
 };
 
 export const domainError = (code: string): AppError => ({

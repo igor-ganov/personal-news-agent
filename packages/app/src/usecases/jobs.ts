@@ -61,6 +61,7 @@ export interface JobMetas {
     readonly period: DigestPeriod;
     readonly window: Window;
     readonly sourceIds: readonly SourceId[];
+    readonly batch?: string;
   };
   readonly program: {
     readonly topicId: TopicId;
@@ -92,6 +93,11 @@ export type Generation<T> =
 /* ------------------------------------------------------------- meta guards -- */
 
 const str = (value: unknown): string | null => (typeof value === "string" ? value : null);
+
+const batchOf = (value: unknown): { readonly batch?: string } => {
+  const batch = str(value);
+  return batch ? { batch } : {};
+};
 
 const strings = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
@@ -145,6 +151,7 @@ const META_PARSERS: MetaParsers = {
       period,
       window,
       sourceIds: strings(meta?.sourceIds).map(toSourceId),
+      ...batchOf(meta?.batch),
     };
   },
   program: (raw) => {
@@ -235,6 +242,7 @@ const APPLIERS: Appliers = {
       summary: draft.summary,
       sections: draft.sections,
       sourceIds: meta.sourceIds,
+      ...(meta.batch ? { batch: meta.batch } : {}),
     };
     ctx.store.dispatch({ type: "digests/upsert", digest });
     ctx.store.dispatch({ type: "digests/prune", keepPerPeriod: DIGEST_HISTORY });

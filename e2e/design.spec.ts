@@ -34,23 +34,15 @@ test("a topic reads as ink on paper: book type, hand-drawn tab mark, a real penc
   // not a typed symbol floating over the list.
   await expect(page.getByRole("button", { name: LABELS.settings }).locator("svg[data-icon='gear']")).toBeVisible();
 
-  // The day starts with one tap: gather today's news for every topic at once.
-  await queueJobs(page, () => page.getByRole("button", { name: LABELS.collectToday }).click(), SEEDED_TOPICS.length);
-  await expect(page.getByRole("button", { name: new RegExp(`^${LABELS.gathering}`) })).toBeVisible();
-  await runCron(page);
-  await expect(page.getByRole("button", { name: new RegExp(`^${SEEDED_TOPICS[0]}.*За день:`) })).toBeVisible();
-
   await page.getByRole("button", { name: new RegExp(`^${SEEDED_TOPICS[0]}`) }).click();
 
-  // Buttons are boxes drawn by hand; the chosen period is circled, not filled.
-  await expect(page.getByRole("button", { name: LABELS.digestDay }).locator("svg.frame path")).toHaveAttribute(
-    "d",
-    /^M[\d.]+ [\d.]+ C/,
-  );
-  await expect(page.getByRole("button", { name: LABELS.periodDay, pressed: true }).locator("svg.oval path")).toHaveAttribute(
-    "d",
-    /^M[\d.]+ [\d.]+ C/,
-  );
+  // Buttons are boxes drawn by hand, and a running one says so.
+  const gather = page.getByRole("button", { name: LABELS.gatherNews });
+  await expect(gather.locator("svg.frame path")).toHaveAttribute("d", /^M[\d.]+ [\d.]+ C/);
+  await queueJobs(page, () => gather.click(), 1);
+  await expect(page.getByRole("button", { name: /^Собираю/ })).toBeVisible();
+  await runCron(page);
+  await expect(gather).toBeVisible();
 
   const paper = await page.evaluate(() => {
     const body = getComputedStyle(document.body);

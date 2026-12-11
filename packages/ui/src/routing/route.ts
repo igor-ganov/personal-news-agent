@@ -18,8 +18,6 @@ export interface TopicRoute {
   readonly name: "topic";
   readonly topicId: TopicId;
   readonly tab: TopicTab;
-  /** News tab: the period on screen; absent means the screen's default. */
-  readonly period?: DigestPeriod;
   /** News tab: an older digest the user chose; absent means the newest. */
   readonly digestId?: DigestId;
   readonly action?: TopicAction;
@@ -30,6 +28,8 @@ export type Route =
   /** The topic list; `closed` names the branches folded in its tree. */
   | { readonly name: "topics"; readonly closed?: readonly TopicId[] }
   | { readonly name: "new-topic" }
+  /** Every topic's news in one feed; `batch` names an older gathering being read. */
+  | { readonly name: "feed"; readonly batch?: string }
   | TopicRoute
   | { readonly name: "program"; readonly programId: ProgramId }
   | { readonly name: "lesson"; readonly lessonId: LessonId; readonly quiz?: true }
@@ -47,18 +47,13 @@ const isPeriod = (value: string): value is DigestPeriod => (DIGEST_PERIODS as re
 const actionOf = (tab: TopicTab, value: string): TopicAction | undefined =>
   TAB_ACTIONS[tab].find((action) => action === value);
 
-/** The tab's own segments: the news period and digest, or an open form. */
+/** The tab's own segments: the digest being read, or an open form. */
 const topicRoute = (topicId: TopicId, tab: TopicTab, rest: readonly string[]): TopicRoute => {
-  const [first = "", second = ""] = rest;
+  const [first = ""] = rest;
   if (tab === "news") {
-    const period = isPeriod(first) ? first : undefined;
-    return {
-      name: "topic",
-      topicId,
-      tab,
-      ...(period ? { period } : {}),
-      ...(period && second ? { digestId: decodeURIComponent(second) as DigestId } : {}),
-    };
+    // Links from when news had periods carry one before the digest: skip it.
+    const digest = (isPeriod(first) ? rest[1] : first) ?? "";
+    return { name: "topic", topicId, tab, ...(digest ? { digestId: decodeURIComponent(digest) as DigestId } : {}) };
   }
   const action = actionOf(tab, first);
   return { name: "topic", topicId, tab, ...(action ? { action } : {}) };
@@ -88,6 +83,8 @@ export const parseRoute = (hash: string): Route => {
     }
     case "new":
       return { name: "new-topic" };
+    case "feed":
+      return id ? { name: "feed", batch: decodeURIComponent(id) } : { name: "feed" };
     case "t": {
       if (!id) return HOME;
       const [tabSegment = "", ...tail] = rest;
@@ -120,7 +117,7 @@ const topicHref = (route: TopicRoute): string => {
   const base = `#/t/${encodeURIComponent(route.topicId)}/${route.tab}`;
   const tail =
     route.tab === "news"
-      ? [route.period, route.period && route.digestId ? encodeURIComponent(route.digestId) : undefined]
+      ? [route.digestId ? encodeURIComponent(route.digestId) : undefined]
       : [route.action];
   return [base, ...tail.filter((part): part is string => Boolean(part))].join("/");
 };
@@ -133,6 +130,8 @@ export const routeHref = (route: Route): string => {
         : "#/";
     case "new-topic":
       return "#/new";
+    case "feed":
+      return route.batch ? `#/feed/${encodeURIComponent(route.batch)}` : "#/feed";
     case "topic":
       return topicHref(route);
     case "program":

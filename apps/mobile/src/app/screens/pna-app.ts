@@ -3,6 +3,7 @@ import { routeHref, type Route } from "@pna/ui";
 import { currentRoute, goBack, onRouteChange } from "../router.js";
 import "./pna-account-screen.js";
 import "./pna-article-screen.js";
+import "./pna-feed-screen.js";
 import "./pna-lesson-screen.js";
 import "./pna-program-screen.js";
 import "./pna-settings-screen.js";
@@ -70,6 +71,8 @@ export class PnaApp extends LitElement {
         return html`<pna-topics-screen .closed=${this._route.closed ?? []}></pna-topics-screen>`;
       case "new-topic":
         return html`<pna-topics-screen creating></pna-topics-screen>`;
+      case "feed":
+        return html`<pna-feed-screen .batch=${this._route.batch ?? ""}></pna-feed-screen>`;
       case "topic":
         return html`<pna-topic-screen .route=${this._route} @go-back=${() => goBack()}></pna-topic-screen>`;
       case "program":

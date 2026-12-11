@@ -1,7 +1,7 @@
-import type { DayNews, TopicId, TopicNode } from "@pna/core";
+import type { LatestNews, TopicId, TopicNode } from "@pna/core";
 import { css, html, LitElement, type TemplateResult } from "lit";
 import { emit } from "../events.js";
-import { formatNews, formatSubtopics } from "../format/labels.js";
+import { formatDateTimeExact, formatNews, formatSubtopics } from "../format/labels.js";
 import { drawnIcon, iconCss } from "../sketch/icons.js";
 import { baseCss } from "../styles/tokens.js";
 import "../components/ui-button.js";
@@ -18,14 +18,14 @@ export class PnaTopicTree extends LitElement {
   static override properties = {
     nodes: { type: Array },
     selected: { type: String },
-    today: { type: Object },
+    news: { type: Object },
     collapsed: { type: Array },
   };
 
   declare nodes: readonly TopicNode[];
   declare selected: string;
-  /** What each topic holds for today; a topic missing here shows no news line. */
-  declare today: Readonly<Partial<Record<string, DayNews>>>;
+  /** What each topic's last gathering holds; a topic missing here shows no news line. */
+  declare news: Readonly<Partial<Record<string, LatestNews>>>;
   /** Folded branches; the screen keeps them in its address and answers `tree-collapse`. */
   declare collapsed: readonly string[];
 
@@ -33,7 +33,7 @@ export class PnaTopicTree extends LitElement {
     super();
     this.nodes = [];
     this.selected = "";
-    this.today = {};
+    this.news = {};
     this.collapsed = [];
   }
 
@@ -128,9 +128,13 @@ export class PnaTopicTree extends LitElement {
     const id = node.topic.id;
     const hasChildren = node.children.length > 0;
     const collapsed = this.collapsed.includes(id);
-    const news = this.today[id];
+    const news = this.news[id];
     const meta = [
-      news?.kind === "ready" ? `За день: ${formatNews(news.items)}` : news ? "За день ещё не собрано" : "",
+      news?.kind === "ready"
+        ? `${formatNews(news.items)} · ${formatDateTimeExact(news.at)}`
+        : news
+          ? "Новости ещё не собраны"
+          : "",
       hasChildren ? formatSubtopics(node.children.length) : "",
     ].filter((part) => part.length > 0);
 

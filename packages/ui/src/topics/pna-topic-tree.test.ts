@@ -93,15 +93,15 @@ describe("pna-topic-tree", () => {
     expect(text(element)).toContain("2 подтемы");
   });
 
-  it("says under each topic what today holds, not how it is configured", async () => {
+  it("says under each topic what its last gathering holds, not how it is configured", async () => {
     const element = new PnaTopicTree();
     element.nodes = tree;
-    element.today = { ai: { kind: "ready", items: 3 }, music: { kind: "missing" } };
+    element.news = { ai: { kind: "ready", items: 3, at: "2026-12-11T08:00:00.000Z" as never }, music: { kind: "missing" } };
     await mount(element);
 
     const lines = queryAll(element, ".meta").map((n) => (n.textContent ?? "").replace(/s+/g, " ").trim());
-    expect(lines[0]).toContain("За день: 3 новости");
-    expect(lines.at(-1)).toContain("За день ещё не собрано");
+    expect(lines[0]).toContain("3 новости");
+    expect(lines.at(-1)).toContain("Новости ещё не собраны");
     expect(text(element)).not.toContain("фокус");
   });
 

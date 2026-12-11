@@ -77,9 +77,10 @@ export const replaceWithin = (href: string, screen: string): void => {
   globalThis.history.back();
 };
 
-export const goBack = (): void => {
+/** Steps back to where the user came from; opened cold, with nowhere to step back to, goes to `fallback`. */
+export const goBack = (fallback = "#/"): void => {
   if (globalThis.history.length > 1) globalThis.history.back();
-  else navigate("#/");
+  else navigate(fallback);
 };
 
 export const onRouteChange = (listener: (route: Route) => void): (() => void) => {

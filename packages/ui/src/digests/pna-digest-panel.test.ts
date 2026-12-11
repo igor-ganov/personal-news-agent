@@ -1,12 +1,12 @@
-import type { Digest, DigestId, DigestPeriod, TopicId } from "@pna/core";
+import type { Digest, DigestId, TopicId } from "@pna/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { capture, click, mount, query, queryAll, text, unmountAll } from "../testing/dom.js";
 import { PnaDigestPanel } from "./pna-digest-panel.js";
 
-const digest = (id: string, generatedAt: string, period: DigestPeriod = "day"): Digest => ({
+const digest = (id: string, generatedAt: string): Digest => ({
   id: id as DigestId,
   topicId: "t1" as TopicId,
-  period,
+  period: "day",
   window: { from: generatedAt as never, to: generatedAt as never },
   generatedAt: generatedAt as never,
   headline: `Заголовок ${id}`,
@@ -37,23 +37,23 @@ describe("pna-digest-panel — история", () => {
   });
 
   it("shows the newest digest of the period", async () => {
-    const element = await render({ digests: { day: [newest, middle, oldest] } });
+    const element = await render({ digests: [newest, middle, oldest] });
     expect(openHeadline(element)).toBe("Заголовок d3");
   });
 
   it("lists the whole history, newest first", async () => {
-    const element = await render({ digests: { day: [newest, middle, oldest] } });
+    const element = await render({ digests: [newest, middle, oldest] });
     expect(text(element)).toContain("История — 3");
     expect(queryAll(element, ".history-items ui-chip")).toHaveLength(3);
   });
 
   it("hides the history strip when there is only one digest", async () => {
-    const element = await render({ digests: { day: [newest] } });
+    const element = await render({ digests: [newest] });
     expect(query(element, ".history")).toBeNull();
   });
 
   it("asks to open an older digest, and shows the one the screen hands back", async () => {
-    const element = await render({ digests: { day: [newest, middle, oldest] } });
+    const element = await render({ digests: [newest, middle, oldest] });
     const asked = capture<string>(element, "digest-select");
     await click(element, queryAll(element, ".history-items ui-chip")[2] ?? null);
     expect(asked).toEqual(["d1"]);
@@ -64,17 +64,17 @@ describe("pna-digest-panel — история", () => {
   });
 
   it("choosing the newest asks for no particular digest, so a fresh one shows as soon as it arrives", async () => {
-    const element = await render({ digests: { day: [newest, middle] }, selected: "d2" });
+    const element = await render({ digests: [newest, middle], selected: "d2" });
     const asked = capture<string>(element, "digest-select");
     await click(element, queryAll(element, ".history-items ui-chip")[0] ?? null);
     expect(asked).toEqual([""]);
   });
 
   it("shows the newest while no digest is chosen, and when the chosen one was pruned away", async () => {
-    const element = await render({ digests: { day: [middle, oldest] } });
+    const element = await render({ digests: [middle, oldest] });
     expect(openHeadline(element)).toBe("Заголовок d2");
 
-    element.digests = { day: [newest, middle, oldest] };
+    element.digests = [newest, middle, oldest];
     await element.updateComplete;
     expect(openHeadline(element)).toBe("Заголовок d3");
 
@@ -83,38 +83,22 @@ describe("pna-digest-panel — история", () => {
     expect(openHeadline(element)).toBe("Заголовок d3");
   });
 
-  it("asks for another period instead of switching on its own", async () => {
-    const week = digest("w1", "2026-08-18T09:00:00.000Z", "week");
-    const element = await render({ digests: { day: [newest], week: [week] } });
-    const asked = capture<DigestPeriod>(element, "digest-period");
-    await click(element, queryAll(element, ".periods ui-chip")[1] ?? null);
-    expect(asked).toEqual(["week"]);
-    expect(openHeadline(element)).toBe("Заголовок d3");
-
-    element.period = "week";
-    await element.updateComplete;
-    expect(openHeadline(element)).toBe("Заголовок w1");
+  it("asks for news since the moment it was given, by itself", async () => {
+    const element = await render({ digests: [newest], since: "2026-08-22T09:00:00.000Z" });
+    const events = capture<string>(element, "digest-request");
+    await click(element, query(query(element, "pna-since") as never, ".go"));
+    expect(events).toEqual(["2026-08-22T09:00:00.000Z"]);
   });
 
-  it("asks for a digest for the period on screen", async () => {
-    const element = await render({ digests: { day: [newest] }, period: "month" });
-    const events = capture<DigestPeriod>(element, "digest-request");
-    await click(element, query(element, ".ask ui-button"));
-    expect(events).toEqual(["month"]);
-  });
-
-  it("shows a per-period busy state without hiding the history", async () => {
-    const element = await render({
-      digests: { day: [newest, middle] },
-      busyPeriods: ["day"],
-    });
-    expect(text(element)).toContain("Собираю…");
+  it("shows a busy state without hiding the history", async () => {
+    const element = await render({ digests: [newest, middle], busy: true });
+    expect(query<HTMLElement & { busy: boolean }>(element, "pna-since")?.busy).toBe(true);
     expect(openHeadline(element)).toBe("Заголовок d3");
   });
 
   it("times a running digest instead of an anonymous spinner", async () => {
-    const element = await render({ digests: {}, busyPeriods: ["day"] });
-    element.busySince = { day: "2026-08-22T10:00:00Z" };
+    const element = await render({ busy: true });
+    element.startedAt = "2026-08-22T10:00:00Z";
     await element.updateComplete;
 
     const status = query<HTMLElement & { label: string; since: string }>(element, "ui-task-status");
@@ -126,7 +110,6 @@ describe("pna-digest-panel — история", () => {
 describe("pna-digest-panel with nothing gathered yet", () => {
   it("says it in a few words and that the work does not need the app open", async () => {
     const element = new PnaDigestPanel();
-    element.digests = {};
     await mount(element);
     const empty = element.shadowRoot!.querySelector("ui-notice")!;
     expect(empty.getAttribute("message")).toBe("Пока пусто. Соберётся на сервере — приложение можно закрыть.");

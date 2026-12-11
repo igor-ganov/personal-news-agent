@@ -1,41 +1,37 @@
 import { css, html, LitElement } from "lit";
 import { emit } from "../events.js";
-import { formatCount } from "../format/labels.js";
+import { formatCount, formatDateTimeExact, formatNews } from "../format/labels.js";
 import { baseCss } from "../styles/tokens.js";
 import "../components/ui-button.js";
 
-const topics = (n: number): string => formatCount(n, ["тема", "темы", "тем"]);
 const byTopics = (n: number): string => formatCount(n, ["теме", "темам", "темам"]);
 
-/** What today holds across every topic, in one line. */
-const summary = (ready: number, total: number): string =>
-  ready === 0
-    ? "За сегодня ещё ничего не собрано"
-    : ready === total
-      ? "Сегодня собрано по всем темам"
-      : `Сегодня собрано по ${ready} из ${topics(total)}`;
+/** What the last common feed holds, in one line. */
+const summary = (items: number, gatheredAt: string): string =>
+  gatheredAt ? `В последней ленте ${formatNews(items)} · ${formatDateTimeExact(gatheredAt)}` : "Новости всех тем в одной ленте";
 
 /**
- * The first thing on the topic list: one line on today, and one action that
- * gathers the day's news for every topic still missing it — so starting the
- * day takes a tap, not a topic, a period and a button.
+ * The first thing on the topic list: the common feed — every topic's news in
+ * one list — with what its last gathering holds, one tap away.
  */
 export class PnaToday extends LitElement {
   static override properties = {
-    total: { type: Number },
-    ready: { type: Number },
+    items: { type: Number },
+    gatheredAt: { type: String },
     running: { type: Number },
   };
 
-  declare total: number;
-  declare ready: number;
-  /** Topics whose day digest is being gathered right now. */
+  /** News in the last feed. */
+  declare items: number;
+  /** When the last feed was gathered (ISO instant); "" before the first. */
+  declare gatheredAt: string;
+  /** Topics being gathered for the feed right now. */
   declare running: number;
 
   constructor() {
     super();
-    this.total = 0;
-    this.ready = 0;
+    this.items = 0;
+    this.gatheredAt = "";
     this.running = 0;
   }
 
@@ -66,18 +62,17 @@ export class PnaToday extends LitElement {
   ];
 
   override render() {
-    const missing = this.total - this.ready;
     return html`
       <section aria-labelledby="today">
-        <h2 id="today">${summary(this.ready, this.total)}</h2>
-        ${this.running > 0
-          ? html`<ui-button variant="primary" busy>Собираю по ${byTopics(this.running)}</ui-button>
-              <p>Соберётся на сервере — приложение можно закрыть.</p>`
-          : missing > 0
-            ? html`<ui-button variant="primary" @click=${() => emit(this, "today-collect", null)}
-                >Собрать новости за день</ui-button
-              >`
-            : null}
+        <h2 id="today">Общая лента</h2>
+        <ui-button variant="primary" ?busy=${this.running > 0} @click=${() => emit(this, "feed-open", null)}
+          >${this.running > 0 ? `Собираю по ${byTopics(this.running)}` : "Открыть ленту"}</ui-button
+        >
+        <p>
+          ${this.running > 0
+            ? "Соберётся на сервере — приложение можно закрыть."
+            : summary(this.items, this.gatheredAt)}
+        </p>
       </section>
     `;
   }

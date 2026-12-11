@@ -34,12 +34,13 @@ test("what is open on a screen is in its address, so a reload or Back keeps it",
   await page.getByRole("button", { name: LABELS.back }).click();
   await expect(page.getByRole("heading", { name: LABELS.myTopics })).toBeVisible();
 
-  await page.getByRole("button", { name: new RegExp(`^${SEEDED_TOPICS[0]}`) }).click();
+  // The common feed is a place of its own.
+  await page.getByRole("button", { name: LABELS.openFeed }).click();
+  await expect(page).toHaveURL(/#\/feed$/);
+  await reload(page, page.getByRole("heading", { name: LABELS.feedHeading }));
+  await page.getByRole("button", { name: LABELS.back }).click();
 
-  // The news period is in the path.
-  await page.getByRole("button", { name: LABELS.periodWeek }).click();
-  await expect(page).toHaveURL(/\/news\/week$/);
-  await reload(page, page.getByRole("button", { name: LABELS.periodWeek, pressed: true }));
+  await page.getByRole("button", { name: new RegExp(`^${SEEDED_TOPICS[0]}`) }).click();
 
   // An open form on a tab survives a reload, and closing it leaves the tab.
   await page.getByRole("tab", { name: LABELS.sourcesTab }).click();

@@ -1,5 +1,5 @@
-import { addTopic, digestTaskKey, generateDigest, type AppError } from "@pna/app";
-import { buildTree, dayNews, type DayNews, type TopicId } from "@pna/core";
+import { addTopic, digestTaskKey, type AppError } from "@pna/app";
+import { buildTree, compileFeed, feedBatches, latestNews, type LatestNews, type TopicId } from "@pna/core";
 import { routeHref, type TopicFormValue } from "@pna/ui";
 import { css, html, type PropertyValues } from "lit";
 import { ConnectedElement } from "../context.js";
@@ -78,35 +78,23 @@ export class PnaTopicsScreen extends ConnectedElement {
 
   private readonly closeForm = (): void => close(routeHref({ name: "topics" }));
 
-  /** Today for every topic, as the list and the day summary show it. */
-  private today(): Readonly<Record<TopicId, DayNews>> {
-    const state = this.ctx.store.getState();
-    const now = this.ctx.deps.clock.now();
+  /** What each topic's last gathering holds, for the line under its name. */
+  private news(): Readonly<Record<string, LatestNews>> {
+    const digests = this.ctx.store.getState().digests;
     return Object.fromEntries(
-      Object.keys(state.topics).map((id) => [id, dayNews(state.digests, id as TopicId, now)]),
-    ) as Record<TopicId, DayNews>;
-  }
-
-  private gathering(): readonly TopicId[] {
-    return (Object.keys(this.ctx.store.getState().topics) as TopicId[]).filter((id) =>
-      this.isBusy(digestTaskKey(id, "day")),
+      Object.values(this.ctx.store.getState().topics).map((topic) => [topic.id, latestNews(digests, topic.id)]),
     );
   }
 
-  /** Asks the server for the day of every topic that has none yet and is not already asked. */
-  private collectToday(): void {
-    const today = this.today();
-    const busy = new Set(this.gathering());
-    (Object.keys(today) as TopicId[])
-      .filter((id) => today[id]?.kind === "missing" && !busy.has(id))
-      .forEach((topicId) => void generateDigest(this.ctx, { topicId, period: "day" }));
+  private gathering(): number {
+    return Object.values(this.ctx.store.getState().topics).filter((topic) => this.isBusy(digestTaskKey(topic.id)))
+      .length;
   }
 
   override render() {
     const state = this.ctx.store.getState();
     const tree = buildTree(state.topics);
-    const today = this.today();
-    const ready = Object.values(today).filter((news) => news.kind === "ready").length;
+    const [lastFeed] = feedBatches(state.digests);
 
     return html`
       <pna-app-bar
@@ -139,15 +127,15 @@ export class PnaTopicsScreen extends ConnectedElement {
           : html`<div>
               ${tree.length > 0
                 ? html`<pna-today
-                    .total=${Object.keys(today).length}
-                    .ready=${ready}
-                    .running=${this.gathering().length}
-                    @today-collect=${() => this.collectToday()}
+                    .items=${lastFeed ? compileFeed(lastFeed.digests, {}).length : 0}
+                    .gatheredAt=${lastFeed?.window.to ?? ""}
+                    .running=${this.gathering()}
+                    @feed-open=${() => navigate(routeHref({ name: "feed" }))}
                   ></pna-today>`
                 : null}
               <pna-topic-tree
                 .nodes=${tree}
-                .today=${today}
+                .news=${this.news()}
                 .collapsed=${this.closed}
                 @tree-collapse=${(e: CustomEvent<readonly TopicId[]>) =>
                   replace(routeHref({ name: "topics", closed: e.detail }))}
