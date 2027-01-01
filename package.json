@@ -19,6 +19,7 @@
     "android:build": "pnpm --filter @pna/mobile android:build"
   },
   "devDependencies": {
+    "@igor-ganov/e2e-toolkit": "git+https://github.com/igor-ganov/e2e-toolkit.git#70fb24827fca73ae26ff62bbd819720251fb7470",
     "@playwright/test": "^1.64.1",
     "@types/node": "^22.10.2",
     "happy-dom": "^15.11.7",

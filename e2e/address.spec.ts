@@ -1,64 +1,52 @@
-import { expect, test, type Page } from "@playwright/test";
-import { LABELS, SEEDED_TOPICS } from "./locators.js";
+import { byRole, test, type App, type Target } from "@igor-ganov/e2e-toolkit";
+import { LABELS, SEEDED_TOPICS, topicButton } from "./locators.js";
+import { openApp, startAccount } from "./support/account.js";
+import { SIGN_IN } from "./support/requests.js";
 
-const withAuthenticator = async (page: Page): Promise<void> => {
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send("WebAuthn.enable");
-  await cdp.send("WebAuthn.addVirtualAuthenticator", {
-    options: {
-      protocol: "ctap2",
-      transport: "internal",
-      hasResidentKey: true,
-      hasUserVerification: true,
-      isUserVerified: true,
-      automaticPresenceSimulation: true,
-    },
-  });
+/** Reloads the app and waits for the screen the address names, while the session comes back. */
+const reload = async (app: App, landmark: Target): Promise<void> => {
+  await app.reload();
+  await app.expecting(...SIGN_IN).see(landmark).visible();
 };
 
-/** Reloads the app and waits for the screen the address names, not for the network. */
-const reload = async (page: Page, landmark: ReturnType<Page["getByRole"]>): Promise<void> => {
-  await page.reload();
-  await expect(landmark).toBeVisible();
-};
-
-test("what is open on a screen is in its address, so a reload or Back keeps it", async ({ page }) => {
-  await withAuthenticator(page);
-  await page.goto("/");
-  await page.getByRole("button", { name: LABELS.newAccount }).click();
+test("what is open on a screen is in its address, so a reload or Back keeps it", async ({ app }) => {
+  await openApp(app);
+  await startAccount(app);
 
   // The new-topic form is a place: a reload keeps it, Back closes it.
-  await page.getByRole("button", { name: LABELS.newTopic, exact: true }).click();
-  await expect(page).toHaveURL(/#\/new$/);
-  await reload(page, page.getByRole("heading", { name: LABELS.newTopicHeading }));
-  await page.getByRole("button", { name: LABELS.back }).click();
-  await expect(page.getByRole("heading", { name: LABELS.myTopics })).toBeVisible();
+  await app.click(byRole("button", { name: LABELS.newTopic, exact: true }));
+  await app.url(/#\/new$/);
+  await reload(app, byRole("heading", { name: LABELS.newTopicHeading }));
+  await app.click(byRole("button", { name: LABELS.back }));
+  await app.see(byRole("heading", { name: LABELS.myTopics })).visible();
 
   // The common feed is a place of its own.
-  await page.getByRole("button", { name: LABELS.openFeed }).click();
-  await expect(page).toHaveURL(/#\/feed$/);
-  await reload(page, page.getByRole("heading", { name: LABELS.feedHeading }));
-  await page.getByRole("button", { name: LABELS.back }).click();
+  await app.click(byRole("button", { name: LABELS.openFeed }));
+  await app.url(/#\/feed$/);
+  await reload(app, byRole("heading", { name: LABELS.feedHeading }));
+  await app.click(byRole("button", { name: LABELS.back }));
 
-  await page.getByRole("button", { name: new RegExp(`^${SEEDED_TOPICS[0]}`) }).click();
+  await app.click(topicButton(SEEDED_TOPICS[0]));
 
   // An open form on a tab survives a reload, and closing it leaves the tab.
-  await page.getByRole("tab", { name: LABELS.sourcesTab }).click();
-  await page.getByRole("button", { name: LABELS.addOwnSource }).click();
-  await expect(page).toHaveURL(/\/sources\/add$/);
-  await reload(page, page.getByRole("textbox", { name: LABELS.sourceUrlField }));
-  await page.getByRole("button", { name: LABELS.cancel, exact: true }).click();
-  await expect(page).toHaveURL(/\/sources$/);
-  await expect(page.getByRole("textbox", { name: LABELS.sourceUrlField })).toHaveCount(0);
+  const sourceUrl = byRole("textbox", { name: LABELS.sourceUrlField });
+  await app.click(byRole("tab", { name: LABELS.sourcesTab }));
+  await app.click(byRole("button", { name: LABELS.addOwnSource }));
+  await app.url(/\/sources\/add$/);
+  await reload(app, sourceUrl);
+  await app.click(byRole("button", { name: LABELS.cancel, exact: true }));
+  await app.url(/\/sources$/);
+  await app.see(sourceUrl).count(0);
 
-  await page.getByRole("tab", { name: LABELS.aboutTab }).click();
-  await page.getByRole("button", { name: LABELS.editTopic }).click();
-  await expect(page).toHaveURL(/\/about\/edit$/);
-  await reload(page, page.getByRole("textbox", { name: LABELS.titleField }));
-  await expect(page.getByRole("textbox", { name: LABELS.titleField })).toHaveValue(SEEDED_TOPICS[0]);
+  const title = byRole("textbox", { name: LABELS.titleField });
+  await app.click(byRole("tab", { name: LABELS.aboutTab }));
+  await app.click(byRole("button", { name: LABELS.editTopic }));
+  await app.url(/\/about\/edit$/);
+  await reload(app, title);
+  await app.expecting(...SIGN_IN).see(title).input(SEEDED_TOPICS[0]);
 
   // Tabs are places inside one screen: Back leaves the topic instead of walking back through them.
-  await page.getByRole("tab", { name: LABELS.skillsTab }).click();
-  await page.getByRole("button", { name: LABELS.back }).click();
-  await expect(page.getByRole("heading", { name: LABELS.myTopics })).toBeVisible();
+  await app.click(byRole("tab", { name: LABELS.skillsTab }));
+  await app.click(byRole("button", { name: LABELS.back }));
+  await app.see(byRole("heading", { name: LABELS.myTopics })).visible();
 });

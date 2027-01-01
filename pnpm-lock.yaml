@@ -8,6 +8,9 @@ importers:
 
   .:
     devDependencies:
+      '@igor-ganov/e2e-toolkit':
+        specifier: git+https://github.com/igor-ganov/e2e-toolkit.git#70fb24827fca73ae26ff62bbd819720251fb7470
+        version: git+https://github.com/igor-ganov/e2e-toolkit.git#70fb24827fca73ae26ff62bbd819720251fb7470(@playwright/test@1.64.1)
       '@playwright/test':
         specifier: ^1.64.1
         version: 1.64.1
@@ -906,6 +909,12 @@ packages:
   '@iconify/utils@3.1.4':
     resolution: {integrity: sha512-b1S7B1k9ohZ+iNTi2ATxbRYG9fTrJmUT0rc46bvVnNxqNRGW7dyo/vRREwyniI5IRN2RSJHDcm+s3BjWrSAjHw==}
 
+  '@igor-ganov/e2e-toolkit@git+https://github.com/igor-ganov/e2e-toolkit.git#70fb24827fca73ae26ff62bbd819720251fb7470':
+    resolution: {commit: 70fb24827fca73ae26ff62bbd819720251fb7470, repo: https://github.com/igor-ganov/e2e-toolkit.git, type: git}
+    version: 0.4.1
+    peerDependencies:
+      '@playwright/test': '>=1.50'
+
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
     engines: {node: '>=18'}
@@ -1785,6 +1794,10 @@ packages:
     resolution: {integrity: sha512-TnFwLnAXty5MXKPDGuKXqK4AMBXG+FH6RUdK7Oyc3gyfNoFIthT+4eRbzOK43bdRlLaZuxgciDSjgtggZ3OtGQ==}
     engines: {node: 18.20.8 || ^20.3.0 || >=22.0.0, npm: '>=9.6.5', pnpm: '>=7.1.0'}
     hasBin: true
+
+  axe-core@4.14.1:
+    resolution: {integrity: sha512-FHfa+lmNjQZfJz1q8wKqIDwC6DExcHt/pkjNQb09a3NPjCKg2rhu5qb2S4r76ASyFNNtuFooJpZe37OgudVGtQ==}
+    engines: {node: '>=4'}
 
   axobject-query@4.1.0:
     resolution: {integrity: sha512-qIj0G9wZbMGNLjLmg1PT6v2mE9AH2zlnADJD/2tC6E00hgmhUOfEB6greHPAfLRSufHqROIUTkw6E+M3lH0PTQ==}
@@ -3697,6 +3710,11 @@ snapshots:
       '@iconify/types': 2.0.0
       import-meta-resolve: 4.2.0
 
+  '@igor-ganov/e2e-toolkit@git+https://github.com/igor-ganov/e2e-toolkit.git#70fb24827fca73ae26ff62bbd819720251fb7470(@playwright/test@1.64.1)':
+    dependencies:
+      '@playwright/test': 1.64.1
+      axe-core: 4.14.1
+
   '@img/colour@1.1.0': {}
 
   '@img/sharp-darwin-arm64@0.34.5':
@@ -4556,6 +4574,8 @@ snapshots:
       - typescript
       - uploadthing
       - yaml
+
+  axe-core@4.14.1: {}
 
   axobject-query@4.1.0: {}
 

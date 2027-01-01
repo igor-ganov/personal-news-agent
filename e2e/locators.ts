@@ -1,3 +1,5 @@
+import { byRole, within, type Target } from "@igor-ganov/e2e-toolkit";
+
 /**
  * What the end-to-end tests look for, by the names a person sees. Kept in one
  * place so a renamed button breaks one line, not every spec.
@@ -29,6 +31,8 @@ export const LABELS = {
   advancedLevel: "продвинутый",
   newTopic: "Новая",
   gatherNews: "Собрать новости",
+  gathering: "Собираю",
+  twoNews: "2 новости",
   openFeed: "Открыть ленту",
   gatherFeed: "Собрать ленту",
   feedHeading: "Общая лента",
@@ -65,3 +69,23 @@ export const SEEDED_TOPICS = [
   "Архитектура и ФП",
   "Продвижение проектов",
 ] as const;
+
+/** What the mock generator writes, as the specs read it back. */
+export const MOCK = {
+  subtopicIdea: (n: number, parent: string): string => `Подтема ${n}: ${parent}`,
+  ownSubtopic: "Подтема 3 — мой вариант",
+  skillIdea: (n: number, parent: string): string => `Навык ${n}: ${parent}`,
+  focusDigest: "Фокус 3.1 — дайджест",
+  releasesFocus: (title: string): string => `${title}: релизы`,
+  sixWeeks: "6 недель",
+} as const;
+
+/** A topic in the list, by the title its button starts with. */
+export const topicButton = (title: string): Target => byRole("button", { name: new RegExp(`^${title}`) });
+
+/** An idea in a named list of ideas, by the title its button starts with. */
+export const ideaButton = (list: string, title: string): Target =>
+  within(byRole("list", { name: list }), byRole("button", { name: new RegExp(`^${title}`) }));
+
+/** A news card: a link named after the mock generator's item. */
+export const NEWS_CARDS: Target = byRole("link", { name: new RegExp(LABELS.mockItem) });

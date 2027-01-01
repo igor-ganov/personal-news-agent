@@ -2,3 +2,6 @@ packages:
   - "packages/*"
   - "apps/*"
   - "services/*"
+
+onlyBuiltDependencies:
+  - "@igor-ganov/e2e-toolkit"

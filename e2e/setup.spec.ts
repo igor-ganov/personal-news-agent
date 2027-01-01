@@ -1,65 +1,51 @@
-import { expect, test, type Page } from "@playwright/test";
-import { LABELS, SEEDED_TOPICS } from "./locators.js";
+import { byRole, byText, first, test, withText } from "@igor-ganov/e2e-toolkit";
+import { LABELS, MOCK, SEEDED_TOPICS, topicButton } from "./locators.js";
+import { openApp, startAccount } from "./support/account.js";
+import { SUGGEST } from "./support/requests.js";
 
-/** A browser authenticator that creates and answers keys on its own, like a phone's keystore. */
-const withAuthenticator = async (page: Page): Promise<void> => {
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send("WebAuthn.enable");
-  await cdp.send("WebAuthn.addVirtualAuthenticator", {
-    options: {
-      protocol: "ctap2",
-      transport: "internal",
-      hasResidentKey: true,
-      hasUserVerification: true,
-      isUserVerified: true,
-      automaticPresenceSimulation: true,
-    },
-  });
-};
+const textbox = (name: string) => byRole("textbox", { name, exact: true });
 
-const textbox = (page: Page, name: string) => page.getByRole("textbox", { name, exact: true });
-
-test("a typed name brings proposed settings, and what the user wrote stays theirs", async ({ page }) => {
-  await withAuthenticator(page);
-  await page.goto("/");
+test("a typed name brings proposed settings, and what the user wrote stays theirs", async ({ app }) => {
+  await openApp(app);
   // The app is called the same in every language.
-  await expect(page).toHaveTitle(LABELS.appName);
-  await expect(page.getByRole("heading", { name: LABELS.appName, level: 1 })).toBeVisible();
-  await page.getByRole("button", { name: LABELS.newAccount }).click();
-  await expect(page.getByRole("button", { name: new RegExp(`^${SEEDED_TOPICS[0]}`) })).toBeVisible();
+  // The title is never shown on the page, so it is read rather than seen.
+  await app.until(`the document is titled ${LABELS.appName}`, async () => (await app.run(() => document.title)) === LABELS.appName);
+  await app.see(byRole("heading", { name: LABELS.appName, level: 1 })).visible();
+  await startAccount(app);
+  await app.see(topicButton(SEEDED_TOPICS[0])).visible();
 
   // A new topic: the name is typed, and leaving the field proposes the rest.
-  await page.getByRole("button", { name: LABELS.newTopic, exact: true }).click();
-  const title = textbox(page, LABELS.titleField);
-  await title.fill("Rust async");
-  await title.blur();
-  await expect(page.getByRole("status").filter({ hasText: LABELS.setupReady })).toBeVisible();
-  const brief = textbox(page, LABELS.briefField);
-  await expect(brief).toHaveValue(/«Rust async»/);
+  await app.click(byRole("button", { name: LABELS.newTopic, exact: true }));
+  const title = textbox(LABELS.titleField);
+  await app.fill(title, "Rust async");
+  await app.expecting(SUGGEST).key("Tab");
+  await app.see(withText(byRole("status"), LABELS.setupReady)).visible();
+  const brief = textbox(LABELS.briefField);
+  await app.see(brief).input(/«Rust async»/);
   // Level, sections and exclusions are folded; the proposal fills them all the same.
-  await page.getByText(LABELS.tuning).click();
-  await expect(textbox(page, LABELS.focusField).first()).toHaveValue("Rust async: релизы");
-  await expect(page.getByRole("button", { name: LABELS.advancedLevel })).toHaveAttribute("aria-pressed", "true");
+  await app.click(byText(LABELS.tuning));
+  await app.see(first(textbox(LABELS.focusField))).input(MOCK.releasesFocus("Rust async"));
+  await app.see(byRole("button", { name: LABELS.advancedLevel })).attr("aria-pressed", "true");
 
   // The description is rewritten by hand; a new name refreshes only what was proposed.
-  await brief.fill("Only my own words");
-  await title.fill("Rust embedded");
-  await title.blur();
-  await expect(textbox(page, LABELS.focusField).first()).toHaveValue("Rust embedded: релизы");
-  await expect(brief).toHaveValue("Only my own words");
+  await app.fill(brief, "Only my own words");
+  await app.fill(title, "Rust embedded");
+  await app.expecting(SUGGEST).key("Tab");
+  await app.see(first(textbox(LABELS.focusField))).input(MOCK.releasesFocus("Rust embedded"));
+  await app.see(brief).input("Only my own words");
 
-  await page.getByRole("button", { name: LABELS.create, exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Rust embedded" })).toBeVisible();
+  await app.click(byRole("button", { name: LABELS.create, exact: true }));
+  await app.see(byRole("heading", { name: "Rust embedded" })).visible();
 
   // A skill: the goal is typed, and leaving the field proposes the time budget.
-  await page.getByRole("tab", { name: LABELS.skillsTab }).click();
-  await page.getByRole("button", { name: LABELS.newProgram }).click();
-  const goal = textbox(page, LABELS.goalField);
-  await goal.fill("Write drivers without unsafe");
-  await goal.blur();
-  await expect(page.getByRole("status").filter({ hasText: "6 недель" })).toBeVisible();
-  await page.getByText(LABELS.paceDetails, { exact: true }).click();
-  await expect(page.getByRole("slider", { name: LABELS.weeksSlider })).toHaveValue("6");
-  await expect(page.getByRole("slider", { name: LABELS.sessionsSlider })).toHaveValue("2");
-  await expect(page.getByRole("slider", { name: LABELS.minutesSlider })).toHaveValue("60");
+  await app.click(byRole("tab", { name: LABELS.skillsTab }));
+  await app.click(byRole("button", { name: LABELS.newProgram }));
+  const goal = textbox(LABELS.goalField);
+  await app.fill(goal, "Write drivers without unsafe");
+  await app.expecting(SUGGEST).key("Tab");
+  await app.see(withText(byRole("status"), MOCK.sixWeeks)).visible();
+  await app.click(byText(LABELS.paceDetails, { exact: true }));
+  await app.see(byRole("slider", { name: LABELS.weeksSlider })).input("6");
+  await app.see(byRole("slider", { name: LABELS.sessionsSlider })).input("2");
+  await app.see(byRole("slider", { name: LABELS.minutesSlider })).input("60");
 });
