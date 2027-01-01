@@ -35,4 +35,17 @@ describe("the look across every screen", () => {
   it("never sets labels in spaced capitals", () => {
     expect(offenders(/text-transform:\s*uppercase/)).toEqual([]);
   });
+
+  // Type is sized in rem, so the system text size scales every screen (VD-1);
+  // only the pencil's tiny printed label is drawn to the pencil's own scale.
+  it("sizes type in rem, never in pixels", () => {
+    expect(offenders(/font-size:\s*[\d.]+px/).filter((line) => !line.includes("ui-pencil-button.ts"))).toEqual([]);
+  });
+
+  // The handwriting is the coworker's voice in the feed's margin notes (VD-1);
+  // a label or a figure elsewhere in it reads as decoration.
+  it("keeps the handwriting for the feed's notes and the pencil", () => {
+    const allowed = /\/digests\/|ui-pencil-button\.ts|ui-poster\.ts|styles\/tokens\.ts/;
+    expect(offenders(/--pna-hand/).filter((line) => !allowed.test(line))).toEqual([]);
+  });
 });

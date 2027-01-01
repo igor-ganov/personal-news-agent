@@ -1,5 +1,9 @@
-import type { ArticleBlock, DigestItem, FeedSource } from "@pna/core";
-import { css, html, LitElement, nothing, type TemplateResult } from "lit";
+import type { ArticleBlock, DigestItem, FeedSource, FeedTerm } from "@pna/core";
+import { css, html, LitElement, nothing, type PropertyValues, type TemplateResult } from "lit";
+import { emit } from "../events.js";
+import { HEADLINE_PART, noteLine } from "./edition-story.js";
+import { markTerms, type TermPart } from "./terms.js";
+import "./pna-term-sheet.js";
 import { drawnIcon, iconCss } from "../sketch/icons.js";
 import { baseCss } from "../styles/tokens.js";
 import { kicker } from "./pna-digest-view.js";
@@ -11,11 +15,44 @@ export interface TimelineEntry {
   readonly text: string;
 }
 
-/** How each kind of block reads; the first paragraph is the lead. */
-const renderBlock = (block: ArticleBlock, lead: boolean): TemplateResult => {
+/** ED-12: where the reader goes after this article of the edition. */
+export interface NextInEdition {
+  readonly href: string;
+  /** «Дальше в выпуске · 2 из 14», or the way back to the end of the edition. */
+  readonly label: string;
+  /** The next item's headline; "" on the last article. */
+  readonly title: string;
+}
+
+/** Opens the explainer of term `index` from a key press, as a button would. */
+const onTermKey = (index: number, open: (index: number) => void) => (event: KeyboardEvent): void => {
+  if (event.key !== "Enter" && event.key !== " ") return;
+  event.preventDefault();
+  open(index);
+};
+
+/** NT-5: a run of text with its terms as inline buttons that wrap like words. */
+const renderParts = (parts: readonly TermPart[], open: (index: number) => void): unknown[] =>
+  parts.map((part) =>
+    part.kind === "text"
+      ? part.text
+      : html`<span
+          class="term"
+          role="button"
+          tabindex="0"
+          aria-haspopup="dialog"
+          data-term=${part.index}
+          @click=${() => open(part.index)}
+          @keydown=${onTermKey(part.index, open)}
+          >${part.text}</span
+        >`,
+  );
+
+/** How each kind of block reads; the first paragraph is the lead; a paragraph may carry marked terms. */
+const renderBlock = (block: ArticleBlock, lead: boolean, marked: unknown[] | undefined): TemplateResult => {
   switch (block.kind) {
     case "paragraph":
-      return html`<p class=${lead ? "lead" : ""}>${block.text}</p>`;
+      return html`<p class=${lead ? "lead" : ""}>${marked ?? block.text}</p>`;
     case "heading":
       return html`<h2>${block.text}</h2>`;
     case "points":
@@ -54,6 +91,10 @@ export class PnaArticleView extends LitElement {
     byline: { type: String },
     timeline: { type: Array },
     sourcesHeading: { type: String },
+    note: { type: String },
+    terms: { type: Array },
+    openTerm: { type: Number },
+    next: { type: Object },
   };
 
   declare item: DigestItem;
@@ -71,6 +112,14 @@ export class PnaArticleView extends LitElement {
   declare timeline: readonly TimelineEntry[];
   /** The heading over the sources. */
   declare sourcesHeading: string;
+  /** NT-4: why it matters to the reader; "" for none. */
+  declare note: string;
+  /** NT-5: hard words of the text, explained on request. */
+  declare terms: readonly FeedTerm[];
+  /** The term whose explainer is open, by its place in `terms`; -1 when none. */
+  declare openTerm: number;
+  /** ED-12: the next article of the edition, when read from one. */
+  declare next: NextInEdition | undefined;
 
   constructor() {
     super();
@@ -81,7 +130,27 @@ export class PnaArticleView extends LitElement {
     this.byline = "";
     this.timeline = [];
     this.sourcesHeading = "Источники подборки";
+    this.note = "";
+    this.terms = [];
+    this.openTerm = -1;
+    this.next = undefined;
   }
+
+  /** The term whose explainer just closed, to hand the focus back to. */
+  private closing = -1;
+
+  override willUpdate(changed: PropertyValues<this>): void {
+    const before = changed.get("openTerm");
+    if (changed.has("openTerm") && typeof before === "number" && before >= 0 && this.openTerm < 0) this.closing = before;
+  }
+
+  override updated(): void {
+    if (this.closing < 0) return;
+    this.renderRoot.querySelector<HTMLElement>(`[data-term="${this.closing}"]`)?.focus({ preventScroll: true });
+    this.closing = -1;
+  }
+
+  private readonly openTermAt = (index: number): void => emit(this, "term-open", index);
 
   static override styles = [
     baseCss,
@@ -109,9 +178,98 @@ export class PnaArticleView extends LitElement {
       h1 {
         outline: none;
         margin: 0 0 var(--pna-gap-sm);
-        font-size: 1.55rem;
-        line-height: 1.2;
+        font-size: 2.1rem;
+        line-height: 1.08;
         text-wrap: balance;
+      }
+
+      /* NT-5: a term is marked with a highlighter and a dotted line; only ink text sits on the mark. */
+      .term {
+        color: var(--pna-text);
+        background: linear-gradient(transparent 62%, var(--pna-mark) 62%);
+        text-decoration: underline dotted var(--pna-note);
+        text-decoration-thickness: 2px;
+        text-underline-offset: 4px;
+        cursor: pointer;
+        -webkit-box-decoration-break: clone;
+        box-decoration-break: clone;
+        scroll-margin-top: 72px;
+      }
+
+      .term:focus-visible {
+        outline: 2px solid var(--pna-text);
+        outline-offset: 2px;
+      }
+
+      .note {
+        display: flex;
+        gap: 6px;
+        align-items: baseline;
+        margin: 0 0 var(--pna-gap);
+        font-family: var(--pna-hand);
+        font-size: 1.3rem;
+        font-weight: 600;
+        line-height: 1.3;
+        color: var(--pna-note);
+      }
+
+      .note .icon {
+        width: 16px;
+        height: 16px;
+        flex: none;
+        align-self: center;
+      }
+
+      .note .icon path {
+        stroke: currentColor;
+      }
+
+      /* ED-12: the next article of the edition, one solid block at the end. */
+      a.next {
+        display: flex;
+        align-items: center;
+        gap: var(--pna-gap);
+        min-height: 56px;
+        margin-top: var(--pna-gap-lg);
+        padding: var(--pna-gap) var(--pna-page);
+        background: var(--pna-accent);
+        color: var(--pna-accent-text);
+        text-decoration: none;
+        transition: transform var(--pna-dur-release) var(--pna-ease-out);
+      }
+
+      a.next:active {
+        transform: scale(0.98);
+        transition-duration: var(--pna-dur-press);
+      }
+
+      a.next:focus-visible {
+        outline: 2px solid var(--pna-text);
+        outline-offset: 3px;
+      }
+
+      a.next .where {
+        display: block;
+        font-size: 0.8125rem;
+        opacity: 0.85;
+      }
+
+      a.next .what {
+        display: block;
+        font-family: var(--pna-head);
+        font-stretch: var(--pna-head-stretch);
+        font-size: 1.15rem;
+        font-weight: 800;
+        line-height: 1.2;
+      }
+
+      a.next .grow {
+        flex: 1;
+        min-width: 0;
+      }
+
+      a.next .icon path {
+        stroke: currentColor;
       }
 
       .standfirst {
@@ -321,6 +479,25 @@ export class PnaArticleView extends LitElement {
       : nothing;
   }
 
+  private renderNext(): TemplateResult | typeof nothing {
+    const next = this.next;
+    if (!next) return nothing;
+    return html`<a
+      class="next"
+      href=${next.href}
+      @click=${(e: Event) => {
+        // The next article takes this one's place in history: Back returns to the edition.
+        e.preventDefault();
+        emit(this, "article-next", next.href);
+      }}
+    >
+      <span class="grow"
+        ><span class="where">${next.label}</span>${next.title ? html`<span class="what">${next.title}</span>` : nothing}</span
+      >
+      ${drawnIcon("next")}
+    </a>`;
+  }
+
   private renderTimeline(): TemplateResult | typeof nothing {
     return this.timeline.length > 0
       ? html`<section class="timeline" aria-labelledby="timeline-heading">
@@ -353,25 +530,40 @@ export class PnaArticleView extends LitElement {
     if (!item) return nothing;
     const blocks = item.article ?? [];
     const lead = blocks.findIndex((block) => block.kind === "paragraph");
+    // First occurrence of each term across the article: the standfirst, then the paragraphs in order.
+    const slots = [item.summary ?? "", ...blocks.map((block) => (block.kind === "paragraph" ? block.text : ""))];
+    const marked = slots.reduce<{ taken: ReadonlySet<number>; parts: unknown[][] }>(
+      (acc, text) => {
+        const next = markTerms(text, this.terms, acc.taken);
+        return { taken: next.taken, parts: [...acc.parts, renderParts(next.parts, this.openTermAt)] };
+      },
+      { taken: new Set(), parts: [] },
+    ).parts;
+    const [standfirst, ...bodyParts] = marked;
+    const term = this.openTerm >= 0 ? this.terms[this.openTerm] : undefined;
 
     return html`<article>
       ${item.imageUrl ? html`<ui-poster src=${item.imageUrl} label=${item.sourceTitle}></ui-poster>` : nothing}
       ${this.kind ? html`<p class="kind">${this.kind}</p>` : nothing}
       <p class="byline">${this.byline || kicker(item)}</p>
-      <h1 tabindex="-1">${item.title}</h1>
-      ${item.summary ? html`<p class="standfirst">${item.summary}</p>` : nothing}
+      <h1 tabindex="-1" part=${HEADLINE_PART}>${item.title}</h1>
+      ${item.summary ? html`<p class="standfirst">${standfirst}</p>` : nothing} ${noteLine(this.note)}
       ${item.relevance
         ? html`<aside class="why"><span class="tag">Почему это вам</span>${item.relevance}</aside>`
         : nothing}
       ${this.renderLearning()}
       ${blocks.length > 0
-        ? html`<div class="body">${blocks.map((block, i) => renderBlock(block, i === lead))}</div>`
+        ? html`<div class="body">${blocks.map((block, i) => renderBlock(block, i === lead, this.terms.length > 0 ? bodyParts[i] : undefined))}</div>`
         : html`<p class="missing">Полный текст появится в выпусках, собранных после обновления.</p>`}
       ${this.renderTimeline()} ${this.renderSources()}
       ${item.url
         ? html`<a class="source" href=${item.url} target="_blank" rel="noopener noreferrer"
             >Открыть первоисточник${item.sourceTitle ? ` · ${item.sourceTitle}` : ""}</a
           >`
+        : nothing}
+      ${this.renderNext()}
+      ${this.terms.length > 0
+        ? html`<pna-term-sheet .term=${term} @term-close=${() => emit(this, "term-close", undefined)}></pna-term-sheet>`
         : nothing}
     </article>`;
   }

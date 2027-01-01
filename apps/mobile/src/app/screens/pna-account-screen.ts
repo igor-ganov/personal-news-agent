@@ -4,6 +4,7 @@ import type { Account, ClaimStrategy, Instant, PasskeyRef, Result } from "@pna/c
 import { css, html } from "lit";
 import { ConnectedElement } from "../context.js";
 import { goBack } from "../router.js";
+import { baseCss, pageCss } from "@pna/ui";
 import "@pna/ui";
 
 /**
@@ -55,25 +56,25 @@ export class PnaAccountScreen extends ConnectedElement {
     this._offerCreate = null;
   }
 
-  static override styles = css`
-    :host {
-      display: block;
-    }
+  static override styles = [
+    baseCss,
+    pageCss,
+    css`
+      :host {
+        display: block;
+      }
 
-    main {
-      padding: var(--pna-gap);
-    }
+      .claim {
+        margin-bottom: var(--pna-gap-lg);
+      }
 
-    .claim {
-      margin-bottom: var(--pna-gap-lg);
-    }
-
-    .note {
-      margin-top: var(--pna-gap-lg);
-      font-size: 0.85rem;
-      color: var(--pna-text-dim);
-    }
-  `;
+      .note {
+        margin-top: var(--pna-gap-lg);
+        font-size: 0.8125rem;
+        color: var(--pna-text-dim);
+      }
+    `,
+  ];
 
   override connectedCallback(): void {
     super.connectedCallback();

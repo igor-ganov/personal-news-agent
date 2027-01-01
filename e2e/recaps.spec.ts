@@ -1,5 +1,5 @@
 import { byRole, byText, ensure, first, test, within, withText, type App } from "@igor-ganov/e2e-toolkit";
-import { LABELS, RECAPS_TEXT, SEEDED_TOPICS } from "./locators.js";
+import { LABELS, RECAPS_TEXT, SEEDED_TOPICS, HOME_HEADING } from "./locators.js";
 import { openApp, signUp } from "./support/account.js";
 import { writeRecaps } from "./support/recaps.js";
 import { FEED, RECAPS, SIGN_IN } from "./support/requests.js";
@@ -71,7 +71,7 @@ test("a separate section recaps the past year of every topic, written by the cow
   await app.click(byRole("button", { name: LABELS.back }));
   // The journey began on a bare visit, so Back lands on it: the home, with or without its hash.
   await app.url(/:\d+\/(#\/)?$/);
-  await app.see(byRole("heading", { name: LABELS.homeHeading, exact: true })).visible();
+  await app.see(HOME_HEADING).visible();
   await shot(app, "04-home-entry");
   // The bar must still hold both entries and the gear on the narrowest phones.
   await app.resize(320, 700);

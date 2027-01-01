@@ -81,6 +81,8 @@ const news = (topicId: string, url: string, published = "2026-11-01T08:00:00Z") 
   published_at: published,
   gist: "gist",
   article: [block("a"), block("b"), block("c")],
+  note: "",
+  terms: [] as { term: string; explanation: string }[],
 });
 const lesson = (over: Partial<FeedResultPayload["learning"][number]> = {}): FeedResultPayload["learning"][number] => ({
   track_id: "psy",
@@ -93,6 +95,8 @@ const lesson = (over: Partial<FeedResultPayload["learning"][number]> = {}): Feed
   concepts: ["new concept"],
   builds_on: [],
   sources: [],
+  note: "",
+  terms: [],
   ...over,
 });
 
@@ -106,6 +110,7 @@ describe("checkFeed", () => {
     news: [news("genoa", "https://genoa.example/1"), news("ai", "https://ai.example/1")],
     learning: [lesson()],
     gaps: [],
+    lead: "https://genoa.example/1",
   };
 
   it("accepts a balanced, fresh, new result", () => {
@@ -138,7 +143,7 @@ describe("checkFeed", () => {
   });
 
   it("refuses a missing topic unless a gap says why", () => {
-    const missing = { ...good, news: [news("ai", "https://ai.example/1")] };
+    const missing = { ...good, news: [news("ai", "https://ai.example/1")], lead: "https://ai.example/1" };
     expect(checkFeed(input, missing).join("\n")).toContain("genoa: no stories and no gap");
     expect(checkFeed(input, { ...missing, gaps: [{ topic_id: "genoa", reason: "quiet day" }] })).toEqual([]);
   });
@@ -158,6 +163,52 @@ describe("checkFeed", () => {
     expect(problems).toContain("at least 6 blocks");
     expect(problems).toContain("at least 2 sources");
     expect(problems).toContain("nothing new");
+  });
+
+  it("holds notes to one short line (NT-2)", () => {
+    const long = { ...news("genoa", "https://genoa.example/1"), note: "x".repeat(141) };
+    const lines = lesson({ note: "one\ntwo" });
+    const problems = checkFeed(input, { ...good, news: [long, good.news[1]!], learning: [lines] }).join("\n");
+    expect(problems).toContain("note is 141 characters, at most 140");
+    expect(problems).toContain("note must be one line");
+    const fine = { ...news("genoa", "https://genoa.example/1"), note: "x".repeat(140) };
+    expect(checkFeed(input, { ...good, news: [fine, good.news[1]!] })).toEqual([]);
+  });
+
+  it("accepts only terms that occur in the item's text, at most 3, explained (NT-2)", () => {
+    const text = { ...block("Energy operators used Rolling  Blackouts overnight.") };
+    const term = (t: string, explanation = "Power cut by turns.") => ({ term: t, explanation });
+    const item = (terms: { term: string; explanation: string }[]) => ({ ...news("genoa", "https://genoa.example/1"), article: [text, block("b"), block("c")], terms });
+    expect(checkFeed(input, { ...good, news: [item([term("rolling blackouts")]), good.news[1]!] })).toEqual([]);
+    const problems = checkFeed(input, {
+      ...good,
+      news: [item([term("load shedding"), term("gist", ""), term("overnight"), term("overnight")]), good.news[1]!],
+      learning: [lesson({ terms: [term("gist", "y".repeat(301))] })],
+    }).join("\n");
+    expect(problems).toContain("\"load shedding\" does not occur");
+    expect(problems).toContain("at most 3 terms");
+    expect(problems).toContain("\"gist\" needs an explanation");
+    expect(problems).toContain("\"overnight\" appears twice");
+    expect(problems).toContain("explanation of \"gist\" is 301 characters, at most 300");
+  });
+
+  it("refuses a term the reader could never tap: only in a list, or inside another word (NT-2)", () => {
+    const term = (t: string) => ({ term: t, explanation: "Explained." });
+    const listed = {
+      ...news("genoa", "https://genoa.example/1"),
+      article: [block("Plain words."), { kind: "points" as const, text: "", items: ["Rolling blackouts"], by: "", value: "" }, block("c")],
+      terms: [term("rolling blackouts")],
+    };
+    const inside = { ...news("genoa", "https://genoa.example/1"), article: [block("The mainline held."), block("b"), block("c")], terms: [term("line")] };
+    expect(checkFeed(input, { ...good, news: [listed, good.news[1]!] }).join("\n")).toContain("\"rolling blackouts\" does not occur");
+    expect(checkFeed(input, { ...good, news: [inside, good.news[1]!] }).join("\n")).toContain("\"line\" does not occur");
+  });
+
+  it("needs the lead to be one of the news items (NT-2)", () => {
+    expect(checkFeed(input, { ...good, lead: "https://other.example/x" }).join("\n")).toContain("lead must be the url of a news item");
+    expect(checkFeed(input, { ...good, lead: "" }).join("\n")).toContain("lead must be the url of a news item");
+    const quiet = { ...good, news: [], gaps: [{ topic_id: "genoa", reason: "quiet" }, { topic_id: "ai", reason: "quiet" }] };
+    expect(checkFeed(input, { ...quiet, lead: "" })).toEqual([]);
   });
 
   it("refuses a short news article", () => {

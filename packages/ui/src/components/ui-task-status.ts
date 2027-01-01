@@ -51,10 +51,10 @@ export class UiTaskStatus extends LitElement {
         flex-wrap: wrap;
         align-items: center;
         gap: var(--pna-gap-sm);
-        /* A note in the margin, not a card: a pencil rule down its left side. */
+        /* A running line of the paper, not a card: an ink rule down its left side. */
         padding: var(--pna-gap-sm) 0 var(--pna-gap-sm) var(--pna-gap);
         margin-bottom: var(--pna-gap);
-        border-left: 2px solid var(--pna-line);
+        border-left: 2px solid var(--pna-rule);
       }
 
       .spinner {
@@ -81,12 +81,12 @@ export class UiTaskStatus extends LitElement {
         margin: 0;
         padding: 0;
         list-style: none;
-        font-size: 0.9rem;
+        font-size: 0.9375rem;
       }
 
       .steps li + li {
         color: var(--pna-text-dim);
-        font-size: 0.85rem;
+        font-size: 0.8125rem;
       }
 
       .steps li {
@@ -106,7 +106,7 @@ export class UiTaskStatus extends LitElement {
       .hint {
         flex-basis: 100%;
         margin: 0;
-        font-size: 0.85rem;
+        font-size: 0.8125rem;
         color: var(--pna-text-dim);
       }
 

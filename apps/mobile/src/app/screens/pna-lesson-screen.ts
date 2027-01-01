@@ -16,7 +16,7 @@ import {
   type LessonId,
   type LessonStatus,
 } from "@pna/core";
-import { routeHref } from "@pna/ui";
+import { baseCss, pageCss, routeHref } from "@pna/ui";
 import { css, html } from "lit";
 import { ConnectedElement } from "../context.js";
 import { close, goBack, navigate } from "../router.js";
@@ -41,15 +41,15 @@ export class PnaLessonScreen extends ConnectedElement {
     this._result = null;
   }
 
-  static override styles = css`
-    :host {
-      display: block;
-    }
-
-    main {
-      padding: var(--pna-gap);
-    }
-  `;
+  static override styles = [
+    baseCss,
+    pageCss,
+    css`
+      :host {
+        display: block;
+      }
+    `,
+  ];
 
   /** A quiz opened afresh — by a tap, a link or a reload — starts unanswered and is written if missing. */
   override updated(changed: Map<string, unknown>): void {

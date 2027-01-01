@@ -2,6 +2,7 @@ import type { LessonId, LessonStatus, Progress, SkillProgram } from "@pna/core";
 import { css, html, LitElement } from "lit";
 import { emit } from "../events.js";
 import { CONTINUATION_LABEL, formatDate, formatPercent } from "../format/labels.js";
+import { pageCss, pressCss } from "../styles/page.js";
 import { baseCss } from "../styles/tokens.js";
 import "../components/ui-chip.js";
 import "../components/ui-progress.js";
@@ -37,6 +38,8 @@ export class PnaProgramView extends LitElement {
 
   static override styles = [
     baseCss,
+    pageCss,
+    pressCss,
     css`
       :host {
         display: block;
@@ -56,12 +59,11 @@ export class PnaProgramView extends LitElement {
 
       h3 {
         margin: var(--pna-gap-lg) 0 4px;
-        font-size: 1rem;
       }
 
       .objective {
         margin: 0 0 var(--pna-gap-sm);
-        font-size: 0.85rem;
+        font-size: 0.8125rem;
         color: var(--pna-text-dim);
       }
 
@@ -70,25 +72,30 @@ export class PnaProgramView extends LitElement {
         align-items: center;
         gap: var(--pna-gap-sm);
         width: 100%;
-        min-height: var(--pna-tap);
-        padding: var(--pna-gap-sm);
-        margin-bottom: 6px;
-        border: 1px solid var(--pna-border);
-        border-radius: var(--pna-radius-sm);
-        background: var(--pna-surface);
+        min-height: 48px;
+        padding: var(--pna-gap-sm) 0;
+        border: none;
+        border-bottom: 1px solid var(--pna-line);
+        background: none;
         color: inherit;
         font: inherit;
         text-align: left;
         cursor: pointer;
       }
 
+      button.lesson:focus-visible {
+        outline: 2px solid var(--pna-text);
+        outline-offset: -2px;
+      }
+
       .lesson .grow {
         display: flex;
         flex-direction: column;
+        overflow-wrap: anywhere;
       }
 
       .when {
-        font-size: 0.78rem;
+        font-size: 0.8125rem;
         color: var(--pna-text-dim);
       }
     `,
@@ -122,12 +129,12 @@ export class PnaProgramView extends LitElement {
 
         ${program.modules.map(
           (module) => html`<section>
-            <h3>${module.title}</h3>
+            <h3 class="section-head">${module.title}</h3>
             ${module.objective ? html`<p class="objective">${module.objective}</p>` : null}
             ${module.lessons.map(
               (lesson) => html`
                 <button
-                  class="lesson"
+                  class="lesson press"
                   @click=${() => emit<LessonId>(this, "lesson-open", lesson.id)}
                 >
                   <div class="grow">

@@ -45,15 +45,15 @@ export class PnaPlanEditor extends LitElement {
 
       .rationale {
         margin: 0 0 var(--pna-gap);
-        font-size: 0.85rem;
+        font-size: 0.8125rem;
         color: var(--pna-text-dim);
       }
 
+      /* A module is a section of the plan under the paper's 2px rule, not a box. */
       .module {
-        border: 1px solid var(--pna-border);
-        border-radius: var(--pna-radius);
-        padding: var(--pna-gap-sm);
-        margin-bottom: var(--pna-gap-sm);
+        padding-top: var(--pna-gap-sm);
+        border-top: 2px solid var(--pna-rule);
+        margin-bottom: var(--pna-gap-lg);
       }
 
       .module-head {
@@ -71,43 +71,73 @@ export class PnaPlanEditor extends LitElement {
         display: flex;
         align-items: center;
         gap: 4px;
+        min-height: 48px;
         padding: 4px 0;
-        border-top: 1px solid var(--pna-border);
+        border-top: 1px solid var(--pna-line);
       }
 
       .lesson .grow {
         display: flex;
         flex-direction: column;
+        overflow-wrap: anywhere;
       }
 
       .lesson-title {
-        font-size: 0.95rem;
+        font-size: 0.9375rem;
       }
 
       .lesson-objective {
-        font-size: 0.8rem;
+        font-size: 0.8125rem;
         color: var(--pna-text-dim);
       }
 
       .minutes {
-        width: 4.5em;
-        font-size: 0.8rem;
+        flex: none;
+        min-width: 3.5em;
+        font-size: 0.8125rem;
         color: var(--pna-text-dim);
         text-align: right;
       }
 
-      .icon {
-        min-width: 32px;
-        min-height: 32px;
+      .tool {
+        display: grid;
+        place-items: center;
+        flex: none;
+        width: var(--pna-tap);
+        height: var(--pna-tap);
+        padding: 0;
         border: none;
         background: none;
         color: var(--pna-text-dim);
         font: inherit;
         cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      .tool .icon {
+        width: 20px;
+        height: 20px;
+        transition: transform var(--pna-dur-release) var(--pna-ease-out);
+      }
+
+      .tool:active:not(:disabled) .icon {
+        transform: translateY(1px) scale(0.94);
+        transition-duration: var(--pna-dur-press);
+      }
+
+      .tool:focus-visible {
+        outline: 2px solid var(--pna-text);
+        outline-offset: -2px;
+      }
+
+      .tool:disabled {
+        opacity: 0.4;
+        cursor: default;
       }
 
       .actions {
         display: flex;
+        flex-wrap: wrap;
         gap: var(--pna-gap-sm);
         margin-top: var(--pna-gap);
       }

@@ -31,6 +31,7 @@ export * from "./digests/article.js";
 export * from "./feed/profile.js";
 export * from "./feed/item.js";
 export * from "./feed/interleave.js";
+export * from "./feed/edition.js";
 export * from "./recaps/recap.js";
 export * from "./digests/since.js";
 

@@ -1,5 +1,5 @@
 import { byRole, ensure } from "@igor-ganov/e2e-toolkit";
-import { LABELS, SEEDED_TOPICS, topicButton } from "./locators.js";
+import { LABELS, SEEDED_TOPICS, topicButton, HOME_HEADING } from "./locators.js";
 import { openTopics } from "./support/account.js";
 import { testWithKeystore } from "./support/keystore.js";
 import { SIGN_IN, STATE_SENT } from "./support/requests.js";
@@ -11,7 +11,7 @@ testWithKeystore("the app opens on a passkey prompt, and a leftover key never le
   // Opening the app is the sign-in. The phone offers the only key it has, a
   // leftover the server does not know, and the app starts the account itself.
   await app.visit("/");
-  await signingIn.see(byRole("heading", { name: LABELS.homeHeading, exact: true })).visible();
+  await signingIn.see(HOME_HEADING).visible();
   await openTopics(app);
   for (const title of SEEDED_TOPICS) await signingIn.see(topicButton(title)).visible();
 
@@ -37,7 +37,7 @@ testWithKeystore("the app opens on a passkey prompt, and a leftover key never le
   // account's key only, not the leftover that would start an empty one.
   await signingIn.click(byRole("button", { name: LABELS.signOut }));
   // Signing out reloads the app, which signs in again on its own and opens on the feed.
-  await signingIn.see(byRole("heading", { name: LABELS.homeHeading, exact: true })).visible();
+  await signingIn.see(HOME_HEADING).visible();
   await openTopics(app);
   for (const title of SEEDED_TOPICS.slice(0, 5)) await signingIn.see(topicButton(title)).visible();
   await signingIn.see(topicButton(doomed)).count(0);

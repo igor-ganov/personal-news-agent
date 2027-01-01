@@ -35,6 +35,8 @@ const story = (topicId: string, url: string) => ({
   published_at: "2026-11-01T09:00:00Z",
   gist: "gist",
   article: [block("a"), block("b"), block("c")],
+  note: "",
+  terms: [] as { term: string; explanation: string }[],
 });
 const result = (suffix: string) => ({
   news: [story("genoa", `https://genoa.example/${suffix}`), story("ukraine", `https://ua.example/${suffix}`)],
@@ -50,9 +52,12 @@ const result = (suffix: string) => ({
       concepts: [`concept ${suffix}`],
       builds_on: [],
       sources: [],
+      note: "",
+      terms: [],
     },
   ],
   gaps: [],
+  lead: `https://ua.example/${suffix}`,
 });
 
 describe("feed end to end on the server", () => {
@@ -121,6 +126,31 @@ describe("feed end to end on the server", () => {
     expect(one.item.article).toHaveLength(3);
   });
 
+  it("stores notes, terms and the lead, numbers the editions, and serves older items without them (NT-3, ED-1)", async () => {
+    await asApp("/profile", { method: "PUT", body: JSON.stringify(profile) });
+    const next = (await tool("next_job")).json();
+    const base = result("1");
+    const withMargins = {
+      ...base,
+      news: [
+        { ...base.news[0]!, note: "Паромы могут встать", terms: [{ term: "gist", explanation: "The short version." }] },
+        base.news[1]!,
+      ],
+    };
+    expect((await tool("submit_result", { job_id: next.job.id, result: withMargins })).isError).toBe(false);
+    const feed = await (await asApp("/")).json();
+    const genoa = feed.items.find((i: { topicId: string }) => i.topicId === "genoa");
+    const ukraine = feed.items.find((i: { topicId: string }) => i.topicId === "ukraine");
+    expect(genoa).toMatchObject({ note: "Паромы могут встать", terms: [{ term: "gist", explanation: "The short version." }] });
+    expect(genoa.lead).toBeUndefined();
+    expect(ukraine).toMatchObject({ lead: true });
+    expect(ukraine.note).toBeUndefined();
+    expect(ukraine.terms).toBeUndefined();
+    expect(feed.status.edition).toBe(1);
+    const one = await (await asApp(`/${genoa.id}`)).json();
+    expect(one.item.note).toBe("Паромы могут встать");
+  });
+
   it("does not order a new run before it is due, then does, and the next brief lists what was shown", async () => {
     await asApp("/profile", { method: "PUT", body: JSON.stringify(profile) });
     await runCoworker("1");
@@ -159,6 +189,8 @@ describe("feed end to end on the server", () => {
       largestTopicShare: 0.5,
       repeats: 0,
       learning: { psy: { newConcepts: ["concept 2"] } },
+      notes: 0,
+      terms: 0,
     });
     expect(report.runs[0].medianNewsAgeHours).toBe(3);
   });

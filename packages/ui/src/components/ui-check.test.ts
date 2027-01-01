@@ -11,12 +11,18 @@ const render = async (checked: boolean) => {
   return mount(element);
 };
 
-describe("ui-check — a box ticked by hand", () => {
+describe("ui-check — a square box with an ink tick", () => {
   it("is a real checkbox named by its label, for screen readers and taps alike", async () => {
     const element = await render(false);
     const input = query<HTMLInputElement>(element, "input[type=checkbox]")!;
     expect(input.checked).toBe(false);
     expect(query(element, "label")!.textContent).toContain("Пополнять список автоматически");
+  });
+
+  it("draws a plain square box, never a hand-drawn frame", async () => {
+    const element = await render(false);
+    expect(query(element, ".box")).not.toBeNull();
+    expect(query(element, "svg.frame")).toBeNull();
   });
 
   it("draws the tick only when checked", async () => {

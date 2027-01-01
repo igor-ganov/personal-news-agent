@@ -45,8 +45,11 @@ import {
   type UserSourceDraft,
 } from "@pna/core";
 import {
+  baseCss,
   drawnIcon,
   iconCss,
+  pageCss,
+  pressCss,
   routeHref,
   type ProgramRequest,
   type ProgramTaskView,
@@ -170,29 +173,18 @@ export class PnaTopicScreen extends ConnectedElement {
     }
   }
 
-  static override styles = [iconCss, css`
+  static override styles = [baseCss, pageCss, pressCss, iconCss, css`
     :host {
       display: block;
-    }
-
-    main {
-      padding: var(--pna-gap);
     }
 
     .section {
       margin-bottom: var(--pna-gap-lg);
     }
 
-    h3 {
-      margin: 0 0 var(--pna-gap-sm);
-      font-size: 0.95rem;
-      font-style: italic;
-      font-weight: 600;
-      color: var(--pna-text-dim);
-    }
-
     .brief {
       margin: 0 0 var(--pna-gap-sm);
+      overflow-wrap: anywhere;
     }
 
     .subtopic {
@@ -200,8 +192,8 @@ export class PnaTopicScreen extends ConnectedElement {
       align-items: center;
       justify-content: space-between;
       gap: var(--pna-gap-sm);
-      min-height: var(--pna-tap);
-      padding: 8px 2px;
+      min-height: 48px;
+      padding: 8px 0;
       border: none;
       border-bottom: 1px solid var(--pna-line);
       background: none;
@@ -210,6 +202,11 @@ export class PnaTopicScreen extends ConnectedElement {
       width: 100%;
       text-align: left;
       cursor: pointer;
+    }
+
+    .subtopic:focus-visible {
+      outline: 2px solid var(--pna-text);
+      outline-offset: -2px;
     }
 
     .subtopic .icon {
@@ -492,7 +489,7 @@ export class PnaTopicScreen extends ConnectedElement {
             @topic-cancel=${() => close(this.at("about"))}
           ></pna-topic-form>`
         : html`<div class="section">
-            <h3>Что интересно</h3>
+            <h3 class="section-head">Что интересно</h3>
             <p class="brief">${topic.brief || "Описание не заполнено"}</p>
             <ui-button size="sm" @click=${() => navigate(this.at("about", { action: "edit" }))}
               >Редактировать тему</ui-button
@@ -500,11 +497,11 @@ export class PnaTopicScreen extends ConnectedElement {
           </div>`}
 
       <div class="section">
-        <h3>Подтемы</h3>
+        <h3 class="section-head">Подтемы</h3>
         ${children.map(
           (child) => html`
             <button
-              class="subtopic"
+              class="subtopic press"
               @click=${() => navigate(routeHref({ name: "topic", topicId: child.id, tab: "news" }))}
             >
               <span>${child.title}</span>

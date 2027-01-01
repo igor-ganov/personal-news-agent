@@ -196,6 +196,16 @@ describe("the feed", () => {
     expect(parseRoute("#/feed/all/t1")).toEqual({ name: "feed", kind: "all", topic: "t1" });
   });
 
+  it("keeps an open term explainer and the edition's end in the path (NT-5, ED-12)", () => {
+    const term = { name: "feed-item", itemId: "a b", term: 2 } as const;
+    expect(routeHref(term)).toBe("#/f/a%20b/t/2");
+    expect(parseRoute("#/f/a%20b/t/2")).toEqual(term);
+    expect(parseRoute("#/f/x/t/nope")).toEqual({ name: "feed-item", itemId: "x" });
+    expect(routeHref({ name: "feed", kind: "all", at: "end" })).toBe("#/at/end");
+    expect(parseRoute("#/at/end")).toEqual({ name: "feed", kind: "all", at: "end" });
+    expect(parseRoute("#/at/elsewhere")).toEqual({ name: "feed", kind: "all" });
+  });
+
   it("opens one item of the feed by its id", () => {
     const route = { name: "feed-item", itemId: "a b" } as const;
     expect(routeHref(route)).toBe("#/f/a%20b");

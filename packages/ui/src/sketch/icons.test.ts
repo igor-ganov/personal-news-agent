@@ -2,7 +2,7 @@ import { render } from "lit";
 import { describe, expect, it } from "vitest";
 import { drawnIcon, type IconName } from "./icons.js";
 
-const NAMES: readonly IconName[] = ["gear", "cross", "back", "next", "open", "closed", "up", "tick", "plus", "minus"];
+const NAMES: readonly IconName[] = ["gear", "cross", "back", "next", "open", "closed", "up", "tick", "plus", "minus", "list", "arrow", "year"];
 
 const drawn = (name: IconName): SVGSVGElement => {
   const host = document.createElement("div");

@@ -1,6 +1,6 @@
 import { deleteProgram } from "@pna/app";
 import { breadcrumbOf, lineageOf, programProgress, type LessonId, type ProgramId } from "@pna/core";
-import { routeHref } from "@pna/ui";
+import { baseCss, pageCss, routeHref } from "@pna/ui";
 import { css, html } from "lit";
 import { ConnectedElement } from "../context.js";
 import { goBack, navigate } from "../router.js";
@@ -14,19 +14,22 @@ export class PnaProgramScreen extends ConnectedElement {
 
   declare programId: ProgramId;
 
-  static override styles = css`
-    :host {
-      display: block;
-    }
+  static override styles = [
+    baseCss,
+    pageCss,
+    css`
+      :host {
+        display: block;
+      }
 
-    main {
-      padding: var(--pna-gap);
-    }
-
-    .danger {
-      margin-top: var(--pna-gap-lg);
-    }
-  `;
+      /* Deleting the program is the last thing on the screen, set apart by a rule. */
+      .danger {
+        margin-top: calc(var(--pna-gap-lg) * 2);
+        padding-top: var(--pna-gap);
+        border-top: 1px solid var(--pna-line);
+      }
+    `,
+  ];
 
   override render() {
     const state = this.ctx.store.getState();

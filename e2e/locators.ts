@@ -126,3 +126,32 @@ export const FEED_COMPILATION: Target = byRole("link", { name: /^Подборк�
 
 /** A news card: a link named after the mock generator's item. */
 export const NEWS_CARDS: Target = byRole("link", { name: new RegExp(LABELS.mockItem) });
+
+/** The morning edition as the reader sees it (specs/morning-edition). */
+export const EDITION = {
+  masthead: /^(Утренний|Вечерний) выпуск$/,
+  number: (n: number): string => `№ ${n}`,
+  count: (n: number): string => `${n} материалов`,
+  progressLabel: "Прочитано в выпуске",
+  progress: (read: number, total: number): RegExp => new RegExp(`^Прочитано ${read} из ${total} · осталось около \\d+ мин$`),
+  /** The visible progress line of the header. */
+  progressText: /^Прочитано \d+ из \d+/,
+  allRead: "Выпуск прочитан",
+  leadRegion: "Главное",
+  leadChip: "Главное",
+  techSection: "Инженерия и ИИ",
+  lesson: "Урок выпуска",
+  lessonStep: /шаг\s1/,
+  brief: "Коротко об остальном",
+  briefChip: "Коротко",
+  end: "На этом выпуск всё",
+  sectionsNav: "Разделы выпуска",
+  understood: "Понятно",
+  nextInEdition: "Дальше в выпуске",
+  nextOf: (k: number, total: number): RegExp => new RegExp(`^Дальше в выпуске · ${k} из ${total}`),
+  toEnd: "К концу выпуска",
+  anyNews: /^Новость: /,
+} as const;
+
+/** The home's title: «Лента» while empty or filtered, the edition's masthead once the coworker brought one. */
+export const HOME_HEADING: Target = byRole("heading", { level: 1, name: /^(Лента|Утренний выпуск|Вечерний выпуск)$/ });

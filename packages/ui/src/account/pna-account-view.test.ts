@@ -192,10 +192,17 @@ describe("когда вошли", () => {
     const out = capture<null>(element, "account-sign-out");
 
     await click(element, queryAll(element, "ui-button")[0] ?? null);
-    await click(element, queryAll(element, "ui-button")[1] ?? null);
+    await click(element, query(element, ".sign-out ui-button"));
 
     expect(synced).toHaveLength(1);
     expect(out).toHaveLength(1);
+  });
+
+  it("ставит выход последним, отдельно от остальных действий", async () => {
+    const element = await view({ account, passkeys: [passkey()] });
+    const buttons = queryAll(element, "ui-button");
+    expect(buttons.at(-1)?.closest(".sign-out")).not.toBeNull();
+    expect(query(element, ".actions .sign-out")).toBeNull();
   });
 
   it("показывает время последней синхронизации, когда оно есть", async () => {

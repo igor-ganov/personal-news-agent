@@ -1,15 +1,16 @@
-import { css, html, LitElement } from "lit";
-import { drawnCss, drawnOval, nextSeed } from "../sketch/drawn.js";
+import { css, html, LitElement, nothing } from "lit";
 import { drawnIcon, iconCss } from "../sketch/icons.js";
 import { baseCss } from "../styles/tokens.js";
 
 export type ChipTone = "neutral" | "accent" | "ok" | "warn" | "danger";
 
 /**
- * A small status word. With `selectable` it becomes a toggle: one choice of
- * several is circled, as a pen circles an answer; with `multiple` as well,
- * each chosen word gets a tick instead, so "any of these" never looks like
- * "one of these".
+ * A small status word. With `selectable` it becomes a toggle: the chosen word
+ * of several is set in bold over an ink rule, as a paper marks its current
+ * section; with `multiple` as well, each chosen word gets a tick instead, so
+ * "any of these" never looks like "one of these". With `navigation` it is a
+ * place to go, not a toggle: `current` marks where the reader is
+ * (`aria-current`) and the rule is left to the row that owns the chips.
  */
 export class UiChip extends LitElement {
   static override properties = {
@@ -17,14 +18,16 @@ export class UiChip extends LitElement {
     selectable: { type: Boolean },
     selected: { type: Boolean, reflect: true },
     multiple: { type: Boolean },
+    navigation: { type: Boolean },
+    current: { type: Boolean, reflect: true },
   };
 
   declare tone: ChipTone;
   declare selectable: boolean;
   declare selected: boolean;
   declare multiple: boolean;
-
-  private readonly seed = nextSeed();
+  declare navigation: boolean;
+  declare current: boolean;
 
   constructor() {
     super();
@@ -32,15 +35,24 @@ export class UiChip extends LitElement {
     this.selectable = false;
     this.selected = false;
     this.multiple = false;
+    this.navigation = false;
+    this.current = false;
+  }
+
+  /** Puts the focus on the chip's own button. */
+  override focus(options?: FocusOptions): void {
+    this.renderRoot.querySelector("button")?.focus(options);
   }
 
   static override styles = [
     baseCss,
-    drawnCss,
     iconCss,
     css`
+      /* A chip keeps its width in a scrolling row, and wraps only when it is wider than its container. */
       :host {
         display: inline-flex;
+        flex-shrink: 0;
+        max-width: 100%;
       }
 
       .chip {
@@ -54,16 +66,50 @@ export class UiChip extends LitElement {
         color: var(--pna-text-dim);
         font-size: 0.8rem;
         line-height: 1.5;
-        white-space: nowrap;
+        text-align: start;
       }
 
       button.chip {
         min-height: var(--pna-tap);
         padding: 0 14px;
         font: inherit;
-        font-size: 0.95rem;
+        font-size: 0.9375rem;
         cursor: pointer;
+        transition: transform var(--pna-dur-release) var(--pna-ease-out);
         -webkit-tap-highlight-color: transparent;
+      }
+
+      button.chip:active {
+        transform: scale(0.97);
+        transition-duration: var(--pna-dur-press);
+      }
+
+      /* The bold word is measured in advance, so choosing a chip never shifts its neighbours. */
+      .word {
+        display: inline-grid;
+      }
+
+      .word::after {
+        content: attr(data-text);
+        height: 0;
+        overflow: hidden;
+        visibility: hidden;
+        font-weight: 650;
+      }
+
+      .rule {
+        position: absolute;
+        left: 14px;
+        right: 14px;
+        bottom: 6px;
+        height: 2px;
+        background: var(--pna-text);
+        transform: scaleX(0);
+        transition: transform var(--pna-dur-2) var(--pna-ease-out);
+      }
+
+      :host([selected]) .rule {
+        transform: scaleX(1);
       }
 
       button.chip:focus-visible {
@@ -85,16 +131,10 @@ export class UiChip extends LitElement {
         color: var(--pna-danger);
       }
 
-      :host([selected]) .chip {
+      :host([selected]) .chip,
+      :host([current]) .chip {
         color: var(--pna-text);
-        font-weight: 600;
-      }
-
-      /* The loop stays inside the chip, so two circled neighbours never touch. */
-      .oval {
-        inset: 4px 2px;
-        width: calc(100% - 4px);
-        height: calc(100% - 8px);
+        font-weight: 650;
       }
 
       .tick {
@@ -114,7 +154,16 @@ export class UiChip extends LitElement {
     `,
   ];
 
+  /** The label as plain text, for reserving the width of its bold form. */
+  private label(): string {
+    return this.textContent?.trim() ?? "";
+  }
+
   override render() {
+    if (this.navigation)
+      return html`<button class="chip" part="chip" aria-current=${this.current ? "true" : nothing}>
+        <span class="word" data-text=${this.label()}><slot></slot></span>
+      </button>`;
     return this.selectable
       ? html`<button
           class="chip ${this.tone} ${this.multiple ? "multi" : ""}"
@@ -124,8 +173,8 @@ export class UiChip extends LitElement {
           ${this.multiple
             ? html`<span class="tick" aria-hidden="true">${this.selected ? drawnIcon("tick") : null}</span>`
             : null}
-          <slot></slot>
-          ${this.selected && !this.multiple ? drawnOval(this.seed) : null}
+          <span class="word" data-text=${this.label()}><slot></slot></span>
+          ${this.multiple ? null : html`<span class="rule" aria-hidden="true"></span>`}
         </button>`
       : html`<span class="chip ${this.tone}" part="chip"><slot></slot></span>`;
   }

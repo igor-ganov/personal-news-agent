@@ -47,6 +47,22 @@ export class PnaApp extends LitElement {
       min-height: 100vh;
     }
 
+    /* MO-4 fallback: a screen that arrives without a View Transition fades and rises in. */
+    .app > :last-child {
+      animation: enter var(--pna-dur-2) var(--pna-ease-out) both;
+    }
+
+    :host([data-vt]) .app > :last-child {
+      animation: none;
+    }
+
+    @keyframes enter {
+      from {
+        opacity: 0;
+        transform: translateY(var(--pna-rise));
+      }
+    }
+
     .warning {
       padding: var(--pna-gap-sm) var(--pna-gap);
     }
@@ -56,11 +72,45 @@ export class PnaApp extends LitElement {
     super.connectedCallback();
     this.stopListening = onRouteChange((route) => {
       this.scrolled.set(routeHref(this._route), globalThis.scrollY ?? 0);
-      this._route = route;
-      const top = this.scrolled.get(routeHref(route)) ?? 0;
-      // The screens inside render after the shell does; by the next frame the page has its real height.
-      void this.updateComplete.then(() => requestAnimationFrame(() => globalThis.scrollTo?.({ top })));
+      const show = async (): Promise<void> => {
+        this._route = route;
+        await this.settled();
+        // The edition opened at a place scrolls there itself.
+        if (route.name === "feed" && route.at) return;
+        globalThis.scrollTo?.({ top: this.scrolled.get(routeHref(route)) ?? 0 });
+      };
+      void this.transition(show);
     });
+  }
+
+  /**
+   * MO-4: a new screen comes in through a View Transition where the WebView has
+   * one and motion is welcome; otherwise it plays its own short entrance.
+   */
+  private async transition(show: () => Promise<void>): Promise<void> {
+    const doc = globalThis.document;
+    const calm = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? true;
+    if (calm || typeof doc?.startViewTransition !== "function") {
+      this.removeAttribute("data-vt");
+      await show();
+      return;
+    }
+    this.setAttribute("data-vt", "");
+    const running = doc.startViewTransition(show);
+    await running.finished.catch(() => undefined);
+    this.removeAttribute("data-vt");
+  }
+
+  /** Waits until the new screen and the components it shows first have rendered. */
+  private async settled(): Promise<void> {
+    await this.updateComplete;
+    const screen = this.renderRoot.querySelector(".app > :last-child");
+    const updates = (node: Element | null | undefined): Promise<unknown> =>
+      node && "updateComplete" in node ? Promise.resolve(node.updateComplete) : Promise.resolve();
+    await updates(screen);
+    const inner = screen?.shadowRoot ? [...screen.shadowRoot.querySelectorAll("*")].filter((el) => el.tagName.includes("-")) : [];
+    // No frame wait here: rendering is paused inside a View Transition callback, a frame would never come.
+    await Promise.all(inner.map(updates));
   }
 
   override disconnectedCallback(): void {
@@ -72,9 +122,13 @@ export class PnaApp extends LitElement {
   private renderScreen(): TemplateResult {
     switch (this._route.name) {
       case "feed":
-        return html`<pna-home-screen .route=${this._route}></pna-home-screen>`;
+        return html`<pna-home-screen exportparts="vt-headline" .route=${this._route}></pna-home-screen>`;
       case "feed-item":
-        return html`<pna-feed-item-screen .itemId=${this._route.itemId}></pna-feed-item-screen>`;
+        return html`<pna-feed-item-screen
+          exportparts="vt-headline"
+          .itemId=${this._route.itemId}
+          .term=${this._route.term ?? -1}
+        ></pna-feed-item-screen>`;
       case "topics":
         return html`<pna-topics-screen .closed=${this._route.closed ?? []}></pna-topics-screen>`;
       case "new-topic":

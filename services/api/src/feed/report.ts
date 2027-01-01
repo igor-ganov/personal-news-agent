@@ -7,6 +7,10 @@ export interface ReportItem {
   readonly publishedAt?: string;
   readonly concepts: readonly string[];
   readonly buildsOn: readonly string[];
+  /** NT-6: the item carries a note. */
+  readonly note?: boolean;
+  /** NT-6: how many terms it explains. */
+  readonly terms?: number;
 }
 
 export interface ReportRun {
@@ -28,6 +32,9 @@ export interface RunReport {
   readonly repeats: number;
   /** Per learning track: concepts first taught in this run, and what it built on. */
   readonly learning: Readonly<Record<string, { readonly newConcepts: readonly string[]; readonly buildsOn: readonly string[] }>>;
+  /** NT-6: items with a note, and terms explained, in this run. */
+  readonly notes: number;
+  readonly terms: number;
 }
 
 const median = (values: readonly number[]): number | undefined => {
@@ -71,5 +78,7 @@ export const feedReport = (runs: readonly ReportRun[], items: readonly ReportIte
           { newConcepts: item.concepts.filter((c) => !taught(item.topicId).has(c.toLowerCase())), buildsOn: item.buildsOn },
         ]),
       ),
+      notes: own.filter((item) => item.note === true).length,
+      terms: own.reduce((sum, item) => sum + (item.terms ?? 0), 0),
     };
   });

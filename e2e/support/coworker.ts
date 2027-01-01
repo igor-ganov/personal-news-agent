@@ -52,6 +52,20 @@ const paragraphs = (n: number, about: string) =>
       : { kind: "paragraph", text: `${about}: абзац ${i + 1}.`, items: [], by: "", value: "" },
   );
 
+/** What the spec's coworker writes in the margin (NT-1): the lead story carries a note and an explained term. */
+export const MARGINS = {
+  lead: 1,
+  note: "Пригодится: из-за этого могут задержать выкладку в пятницу",
+  term: "веерные отключения",
+  explanation: "Свет отключают по очереди в разных районах, чтобы сеть не перегрузилась.",
+  lessonNote: "Объясняет термин из сегодняшних новостей",
+  /** How the lead's gist begins. */
+  gistStart: /^Операторы ввели/,
+} as const;
+
+const gistOf = (title: string, i: number): string =>
+  i === MARGINS.lead ? `Операторы ввели ${MARGINS.term} в теме «${title}».` : `Что произошло в теме «${title}».`;
+
 /** A result with one story per news topic and one item per learning track; the first track gets a compilation. */
 export const feedResult = (brief: Brief, now: number) => {
   const { news, learning } = sections(brief.instructions);
@@ -63,8 +77,10 @@ export const feedResult = (brief: Brief, now: number) => {
       url: page(`news-${i}`),
       source_title: "E2E Times",
       published_at: new Date(now - HOUR_MS).toISOString(),
-      gist: `Что произошло в теме «${topic.title}».`,
+      gist: gistOf(topic.title, i),
       article: paragraphs(3, topic.title),
+      note: i === MARGINS.lead ? MARGINS.note : "",
+      terms: i === MARGINS.lead ? [{ term: MARGINS.term, explanation: MARGINS.explanation }] : [],
     })),
     learning: learning.map((track, i) => ({
       track_id: track.id,
@@ -83,8 +99,11 @@ export const feedResult = (brief: Brief, now: number) => {
               { title: "Первоисточник B", url: page("source-b") },
             ]
           : [],
+      note: i === 1 ? MARGINS.lessonNote : "",
+      terms: [],
     })),
     gaps: [],
+    lead: news.length > MARGINS.lead ? page(`news-${MARGINS.lead}`) : news.length > 0 ? page("news-0") : "",
   };
 };
 

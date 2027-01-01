@@ -11,6 +11,7 @@ import {
   type FeedProfile,
   type FeedSource,
   type FeedStatus,
+  type FeedTerm,
   type Instant,
   type Result,
 } from "@pna/core";
@@ -83,6 +84,11 @@ const readBlock = (raw: unknown): readonly ArticleBlock[] => {
   return kind ? [BLOCKS[kind](raw)] : [];
 };
 
+const readTerm = (raw: unknown): readonly FeedTerm[] =>
+  isFields(raw) && typeof raw.term === "string" && typeof raw.explanation === "string" && raw.term.trim() !== ""
+    ? [{ term: raw.term, explanation: raw.explanation }]
+    : [];
+
 const readSource = (raw: unknown): readonly FeedSource[] =>
   isFields(raw) && typeof raw.url === "string" ? [{ title: text(raw.title), url: raw.url }] : [];
 
@@ -97,6 +103,8 @@ export const readFeedItem = (raw: unknown): FeedItem | undefined => {
   const publishedAt = instant(raw.publishedAt);
   const format = formatOf(raw.format);
   const imageUrl = text(raw.imageUrl);
+  const note = text(raw.note).trim();
+  const terms = list(raw.terms, readTerm);
   return {
     id: raw.id,
     kind,
@@ -114,6 +122,9 @@ export const readFeedItem = (raw: unknown): FeedItem | undefined => {
     ...(publishedAt ? { publishedAt } : {}),
     ...(format ? { format } : {}),
     ...(imageUrl ? { imageUrl } : {}),
+    ...(note ? { note } : {}),
+    ...(terms.length > 0 ? { terms } : {}),
+    ...(raw.lead === true ? { lead: true as const } : {}),
   };
 };
 
@@ -121,7 +132,9 @@ export const readFeedItem = (raw: unknown): FeedItem | undefined => {
 export const readFeedStatus = (raw: unknown, now: () => Instant): FeedStatus => {
   const fields = isFields(raw) ? raw : {};
   const lastRunAt = instant(fields.lastRunAt);
+  const edition = Number.isInteger(fields.edition) && Number(fields.edition) > 0 ? Number(fields.edition) : undefined;
   return {
+    ...(edition ? { edition } : {}),
     nextRunAt: instant(fields.nextRunAt) ?? now(),
     pending: pendingOf(fields.pending) ?? "none",
     ...(lastRunAt ? { lastRunAt } : {}),

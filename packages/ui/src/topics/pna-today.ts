@@ -1,6 +1,7 @@
 import { css, html, LitElement } from "lit";
 import { emit } from "../events.js";
 import { formatCount, formatDateTimeExact, formatNews } from "../format/labels.js";
+import { pageCss } from "../styles/page.js";
 import { baseCss } from "../styles/tokens.js";
 import "../components/ui-button.js";
 
@@ -37,6 +38,7 @@ export class PnaToday extends LitElement {
 
   static override styles = [
     baseCss,
+    pageCss,
     css`
       :host {
         display: block;
@@ -44,15 +46,11 @@ export class PnaToday extends LitElement {
       }
 
       h2 {
-        margin: 0 0 var(--pna-gap-sm);
-        font-size: 1.05rem;
-        font-weight: 600;
+        margin-bottom: var(--pna-gap);
       }
 
       p {
         margin: var(--pna-gap-sm) 0 0;
-        font-size: 0.85rem;
-        color: var(--pna-text-dim);
       }
 
       ui-button {
@@ -64,11 +62,11 @@ export class PnaToday extends LitElement {
   override render() {
     return html`
       <section aria-labelledby="today">
-        <h2 id="today">Новости по темам</h2>
+        <h2 id="today" class="section-head">Новости по темам</h2>
         <ui-button variant="primary" ?busy=${this.running > 0} @click=${() => emit(this, "feed-open", null)}
           >${this.running > 0 ? `Собираю по ${byTopics(this.running)}` : "Открыть новости"}</ui-button
         >
-        <p>
+        <p class="meta">
           ${this.running > 0
             ? "Соберётся на сервере — приложение можно закрыть."
             : summary(this.items, this.gatheredAt)}

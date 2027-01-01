@@ -2,6 +2,7 @@ import type { ProgramId, ProgramSummary } from "@pna/core";
 import { css, html, LitElement, nothing } from "lit";
 import { emit } from "../events.js";
 import { CONTINUATION_LABEL, formatPercent, formatSessions } from "../format/labels.js";
+import { pageCss, pressCss } from "../styles/page.js";
 import { baseCss } from "../styles/tokens.js";
 import "../components/ui-button.js";
 import "../components/ui-pencil-button.js";
@@ -53,6 +54,8 @@ export class PnaProgramList extends LitElement {
 
   static override styles = [
     baseCss,
+    pageCss,
+    pressCss,
     css`
       :host {
         display: block;
@@ -62,7 +65,8 @@ export class PnaProgramList extends LitElement {
         display: block;
         width: 100%;
         text-align: left;
-        padding: var(--pna-gap) 2px;
+        min-height: 48px;
+        padding: var(--pna-gap) 0;
         border: none;
         border-bottom: 1px solid var(--pna-line);
         background: none;
@@ -71,13 +75,23 @@ export class PnaProgramList extends LitElement {
         cursor: pointer;
       }
 
+      button.card:focus-visible {
+        outline: 2px solid var(--pna-text);
+        outline-offset: -2px;
+      }
+
       .title {
-        font-weight: 600;
+        font-family: var(--pna-head);
+        font-stretch: var(--pna-head-stretch);
+        font-size: 1.25rem;
+        font-weight: 700;
+        line-height: 1.2;
+        overflow-wrap: anywhere;
       }
 
       .goal {
         margin: 2px 0 var(--pna-gap-sm);
-        font-size: 0.85rem;
+        font-size: 0.8125rem;
         color: var(--pna-text-dim);
       }
 
@@ -98,6 +112,7 @@ export class PnaProgramList extends LitElement {
 
       .task-actions {
         display: flex;
+        flex-wrap: wrap;
         gap: var(--pna-gap-sm);
         justify-content: center;
       }
@@ -139,7 +154,7 @@ export class PnaProgramList extends LitElement {
           ></ui-notice>`
         : this.programs.map(
             ({ program, progress }) => html`
-              <button class="card" @click=${() => emit<ProgramId>(this, "program-open", program.id)}>
+              <button class="card press" @click=${() => emit<ProgramId>(this, "program-open", program.id)}>
                 <div class="title">${program.title}</div>
                 <p class="goal">${program.goal}</p>
                 <div class="tags">

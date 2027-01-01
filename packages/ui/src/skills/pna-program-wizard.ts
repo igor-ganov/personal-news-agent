@@ -21,6 +21,7 @@ import {
 import { fillUntouched, touch } from "../setup/fill.js";
 import { renderSetupStatus } from "../setup/setup-status.js";
 import { drawnIcon, iconCss } from "../sketch/icons.js";
+import { pageCss, pressCss } from "../styles/page.js";
 import { baseCss } from "../styles/tokens.js";
 import "../components/ui-button.js";
 import "../components/ui-chip.js";
@@ -151,6 +152,8 @@ export class PnaProgramWizard extends LitElement {
 
   static override styles = [
     baseCss,
+    pageCss,
+    pressCss,
     iconCss,
     css`
       :host {
@@ -163,10 +166,6 @@ export class PnaProgramWizard extends LitElement {
 
       h3 {
         margin: 0 0 var(--pna-gap-sm);
-        font-size: 0.95rem;
-        font-style: italic;
-        font-weight: 600;
-        color: var(--pna-text-dim);
       }
 
       .sliders {
@@ -175,24 +174,29 @@ export class PnaProgramWizard extends LitElement {
         gap: var(--pna-gap-sm);
       }
 
+      /* Label, slider and value share a line while they fit and wrap at large text. */
       .slider {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
-        gap: var(--pna-gap-sm);
+        column-gap: var(--pna-gap-sm);
       }
 
       .slider span:first-child {
-        width: 9.5em;
-        font-size: 0.85rem;
+        flex: 1 1 9.5em;
+        min-width: 0;
+        font-size: 0.8125rem;
         color: var(--pna-text-dim);
       }
 
       .slider input {
-        flex: 1;
+        flex: 1 1 7em;
+        min-width: 7em;
       }
 
       .slider span:last-child {
-        width: 3.5em;
+        flex: none;
+        min-width: 3.5em;
         text-align: right;
         font-variant-numeric: tabular-nums;
       }
@@ -200,7 +204,7 @@ export class PnaProgramWizard extends LitElement {
       .budget,
       .setup-status {
         margin-top: var(--pna-gap-sm);
-        font-size: 0.85rem;
+        font-size: 0.8125rem;
         color: var(--pna-text-dim);
       }
 
@@ -217,7 +221,7 @@ export class PnaProgramWizard extends LitElement {
 
       .hint {
         margin: var(--pna-gap-sm) 0 0;
-        font-size: 0.85rem;
+        font-size: 0.8125rem;
         color: var(--pna-text-dim);
       }
 
@@ -229,9 +233,13 @@ export class PnaProgramWizard extends LitElement {
         display: flex;
         align-items: center;
         gap: var(--pna-gap-sm);
-        min-height: var(--pna-tap);
+        min-height: 48px;
         cursor: pointer;
         list-style: none;
+      }
+
+      summary .icon {
+        transition: transform var(--pna-dur-2) var(--pna-ease-out);
       }
 
       summary::-webkit-details-marker {
@@ -244,7 +252,7 @@ export class PnaProgramWizard extends LitElement {
       }
 
       summary .holds {
-        font-size: 0.85rem;
+        font-size: 0.8125rem;
         color: var(--pna-text-dim);
       }
 
@@ -406,7 +414,7 @@ export class PnaProgramWizard extends LitElement {
         </section>
 
         <section>
-          <h3>Темп</h3>
+          <h3 class="section-head">Темп</h3>
           <div class="chips">
             ${PACES.map(
               (pace) => html`<ui-chip
@@ -434,7 +442,7 @@ export class PnaProgramWizard extends LitElement {
         ${this.availableBases.length > 0
           ? html`
               <section>
-                <h3>На основе уже пройденного</h3>
+                <h3 class="section-head">На основе уже пройденного</h3>
                 <div class="chips">
                   ${this.availableBases.map(
                     (program) => html`
@@ -453,7 +461,7 @@ export class PnaProgramWizard extends LitElement {
 
         ${this._basedOn.length > 0
           ? html`<section>
-              <h3>Как продолжаем</h3>
+              <h3 class="section-head">Как продолжаем</h3>
               <div class="chips">
                 ${CONTINUATION_MODES.map(
                   (mode) => html`

@@ -43,13 +43,19 @@ export interface FeedRoute {
   readonly topic?: TopicId;
   /** The first day shown, `YYYY-MM-DD` in the device's zone; absent means from the start. */
   readonly since?: string;
+  /** ED-12: the unfiltered edition opened at a place of it (its end); only without filters. */
+  readonly at?: EditionPlace;
 }
+
+/** The places of the edition an address can open it at. */
+export const EDITION_PLACES = ["end"] as const;
+export type EditionPlace = (typeof EDITION_PLACES)[number];
 
 /** Every screen the app can be on, as a value — including what is open on it. */
 export type Route =
   | FeedRoute
-  /** One item of the feed, read in full. */
-  | { readonly name: "feed-item"; readonly itemId: string }
+  /** One item of the feed, read in full; `term` is the explained term open over it (NT-5). */
+  | { readonly name: "feed-item"; readonly itemId: string; readonly term?: number }
   /** The topic list; `closed` names the branches folded in its tree. */
   | { readonly name: "topics"; readonly closed?: readonly TopicId[] }
   | { readonly name: "new-topic" }
@@ -170,7 +176,17 @@ export const parseRoute = (hash: string): Route => {
     case "feed":
       return feedOrLegacyNews(segments.slice(1));
     case "f":
-      return id ? { name: "feed-item", itemId: decodeURIComponent(id) } : HOME;
+      return id
+        ? {
+            name: "feed-item",
+            itemId: decodeURIComponent(id),
+            ...(rest[0] === "t" && /^\d+$/.test(rest[1] ?? "") ? { term: Number(rest[1]) } : {}),
+          }
+        : HOME;
+    case "at": {
+      const place = EDITION_PLACES.find((one) => one === id);
+      return place ? { ...HOME, at: place } : HOME;
+    }
     case "news":
       return id ? { name: "news", batch: decodeURIComponent(id) } : { name: "news" };
     case "t": {
@@ -214,7 +230,9 @@ const topicHref = (route: TopicRoute): string => {
 
 const feedHref = (route: FeedRoute): string =>
   route.kind === "all" && !route.topic && !route.since
-    ? "#/"
+    ? route.at
+      ? `#/at/${route.at}`
+      : "#/"
     : `#/feed/${route.kind}/${route.topic ? encodeURIComponent(route.topic) : ANY}/${route.since ?? ANY}`;
 
 export const routeHref = (route: Route): string => {
@@ -222,7 +240,7 @@ export const routeHref = (route: Route): string => {
     case "feed":
       return feedHref(route);
     case "feed-item":
-      return `#/f/${encodeURIComponent(route.itemId)}`;
+      return `#/f/${encodeURIComponent(route.itemId)}${route.term === undefined ? "" : `/t/${route.term}`}`;
     case "topics":
       return route.closed && route.closed.length > 0
         ? `#/topics?closed=${route.closed.map(encodeURIComponent).join(",")}`

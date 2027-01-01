@@ -38,24 +38,36 @@ export class PnaSourceItem extends LitElement {
       }
 
       article {
-        padding: var(--pna-gap-sm) 0;
-        border-bottom: 1px solid var(--pna-border);
+        padding: var(--pna-gap) 0;
+        border-bottom: 1px solid var(--pna-line);
       }
 
       .title {
-        font-weight: 500;
+        font-family: var(--pna-head);
+        font-stretch: var(--pna-head-stretch);
+        font-size: 1.15rem;
+        font-weight: 700;
+        line-height: 1.2;
+        overflow-wrap: anywhere;
       }
 
       a {
-        color: var(--pna-accent);
-        font-size: 0.82rem;
+        display: inline-block;
+        padding-block: 4px;
+        color: var(--pna-text-dim);
+        font-size: 0.8125rem;
+        text-underline-offset: 3px;
         word-break: break-all;
+      }
+
+      a:focus-visible {
+        outline: 2px solid var(--pna-text);
+        outline-offset: 2px;
       }
 
       .why {
         margin: 4px 0;
-        font-size: 0.85rem;
-        color: var(--pna-text-dim);
+        font-size: 0.9375rem;
       }
 
       .tags {

@@ -2,6 +2,7 @@ import type { LessonContent, LessonPlan, LessonStatus, PriorReference } from "@p
 import { css, html, LitElement } from "lit";
 import { emit } from "../events.js";
 import { formatDate } from "../format/labels.js";
+import { pageCss, pressCss } from "../styles/page.js";
 import { baseCss } from "../styles/tokens.js";
 import "../components/ui-button.js";
 import "../components/ui-chip.js";
@@ -47,6 +48,8 @@ export class PnaLessonView extends LitElement {
 
   static override styles = [
     baseCss,
+    pageCss,
+    pressCss,
     css`
       :host {
         display: block;
@@ -57,11 +60,11 @@ export class PnaLessonView extends LitElement {
         color: var(--pna-text-dim);
       }
 
+      /* The one filled box of the lesson: what to take away. */
       .key-points {
         margin: 0 0 var(--pna-gap-lg);
         padding: var(--pna-gap);
-        background: var(--pna-surface);
-        border-radius: var(--pna-radius);
+        background: var(--pna-surface-2);
       }
 
       .key-points ul {
@@ -70,29 +73,44 @@ export class PnaLessonView extends LitElement {
       }
 
       h3 {
-        margin: var(--pna-gap-lg) 0 var(--pna-gap-sm);
-        font-size: 0.95rem;
-        font-style: italic;
-        font-weight: 600;
-        color: var(--pna-text-dim);
+        margin: var(--pna-gap-lg) 0 0;
       }
 
       .link,
       .hook,
       .prior {
         display: block;
+        width: 100%;
+        min-height: 48px;
         padding: var(--pna-gap-sm) 0;
-        border-top: 1px solid var(--pna-border);
+        border: none;
+        border-bottom: 1px solid var(--pna-line);
+        background: none;
         color: inherit;
+        font: inherit;
+        text-align: left;
         text-decoration: none;
+        cursor: pointer;
+        overflow-wrap: anywhere;
+      }
+
+      .link:focus-visible,
+      .hook:focus-visible,
+      .prior:focus-visible {
+        outline: 2px solid var(--pna-text);
+        outline-offset: -2px;
       }
 
       .link-title {
-        color: var(--pna-accent);
+        font-family: var(--pna-head);
+        font-stretch: var(--pna-head-stretch);
+        font-size: 1.1rem;
+        font-weight: 700;
+        line-height: 1.2;
       }
 
       .why {
-        font-size: 0.85rem;
+        font-size: 0.8125rem;
         color: var(--pna-text-dim);
       }
 
@@ -111,7 +129,7 @@ export class PnaLessonView extends LitElement {
 
   private renderPrior(reference: PriorReference) {
     return html`
-      <button class="prior" @click=${() => emit(this, "lesson-open", reference.lessonId)}>
+      <button class="prior press" @click=${() => emit(this, "lesson-open", reference.lessonId)}>
         <div class="link-title">${reference.title}</div>
         <div class="why">${reference.note}</div>
       </button>
@@ -174,10 +192,10 @@ export class PnaLessonView extends LitElement {
 
               ${content.newsHooks.length > 0
                 ? html`<section>
-                    <h3>Что происходит по теме сейчас</h3>
+                    <h3 class="section-head">Что происходит по теме сейчас</h3>
                     ${content.newsHooks.map(
                       (hook) => html`
-                        <a class="hook" href=${hook.url} target="_blank" rel="noreferrer noopener">
+                        <a class="hook press" href=${hook.url} target="_blank" rel="noreferrer noopener">
                           <div class="link-title">${hook.headline}</div>
                           <div class="why">
                             ${hook.publishedAt ? `${formatDate(hook.publishedAt)} · ` : ""}${hook.relevance}
@@ -190,10 +208,10 @@ export class PnaLessonView extends LitElement {
 
               ${content.links.length > 0
                 ? html`<section>
-                    <h3>Полезные ссылки</h3>
+                    <h3 class="section-head">Полезные ссылки</h3>
                     ${content.links.map(
                       (link) => html`
-                        <a class="link" href=${link.url} target="_blank" rel="noreferrer noopener">
+                        <a class="link press" href=${link.url} target="_blank" rel="noreferrer noopener">
                           <div class="link-title">${link.title}</div>
                           <div class="why">${link.why}</div>
                         </a>
@@ -204,7 +222,7 @@ export class PnaLessonView extends LitElement {
 
               ${content.priorReferences.length > 0
                 ? html`<section>
-                    <h3>Из предыдущих программ</h3>
+                    <h3 class="section-head">Из предыдущих программ</h3>
                     ${content.priorReferences.map((reference) => this.renderPrior(reference))}
                   </section>`
                 : null}

@@ -2,6 +2,7 @@ import type { RecapEntry, RecapStatus } from "@pna/core";
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { QUEUED_STEP } from "../format/progress.js";
 import { routeHref } from "../routing/route.js";
+import { pageCss, pressCss } from "../styles/page.js";
 import { baseCss } from "../styles/tokens.js";
 import "../components/ui-notice.js";
 
@@ -62,6 +63,8 @@ export class PnaRecapList extends LitElement {
 
   static override styles = [
     baseCss,
+    pageCss,
+    pressCss,
     css`
       :host {
         display: block;
@@ -69,7 +72,7 @@ export class PnaRecapList extends LitElement {
 
       .intro {
         margin: 0 0 var(--pna-gap-sm);
-        font-size: 0.95rem;
+        font-size: 0.9375rem;
         line-height: 1.45;
         color: var(--pna-text-dim);
       }
@@ -77,13 +80,14 @@ export class PnaRecapList extends LitElement {
       .count,
       .note {
         margin: 0;
-        font-size: 0.85rem;
+        font-size: 0.8125rem;
         line-height: 1.4;
         color: var(--pna-text-dim);
       }
 
       ul {
         margin: var(--pna-gap-sm) 0 0;
+        border-top: 2px solid var(--pna-rule);
         padding: 0;
         list-style: none;
       }
@@ -92,18 +96,22 @@ export class PnaRecapList extends LitElement {
         border-bottom: 1px solid var(--pna-line);
       }
 
+      /* The topic is the kicker over the recap's headline, set in the text face. */
       h2 {
         margin: 0;
-        font-family: var(--pna-hand);
-        font-size: 1.15rem;
-        font-weight: 400;
-        line-height: 1.2;
+        font-family: var(--pna-font);
+        font-stretch: normal;
+        font-size: 0.8125rem;
+        font-weight: 650;
+        line-height: 1.3;
+        color: var(--pna-text-dim);
       }
 
       a.recap {
         display: flex;
         flex-direction: column;
         gap: 4px;
+        min-height: 48px;
         padding: var(--pna-gap) 0;
         color: var(--pna-text);
         text-decoration: none;
@@ -111,14 +119,17 @@ export class PnaRecapList extends LitElement {
 
       a.recap:focus-visible {
         outline: 2px solid var(--pna-text);
-        outline-offset: 2px;
+        outline-offset: -2px;
       }
 
       .title {
-        font-size: 1.1rem;
-        font-weight: 600;
-        line-height: 1.3;
+        font-family: var(--pna-head);
+        font-stretch: var(--pna-head-stretch);
+        font-size: 1.35rem;
+        font-weight: 800;
+        line-height: 1.15;
         text-wrap: balance;
+        overflow-wrap: anywhere;
       }
 
       a.recap:hover .title {
@@ -131,7 +142,7 @@ export class PnaRecapList extends LitElement {
         -webkit-box-orient: vertical;
         -webkit-line-clamp: 3;
         overflow: hidden;
-        font-size: 0.9rem;
+        font-size: 0.9375rem;
         line-height: 1.45;
         color: var(--pna-text-dim);
       }
@@ -142,16 +153,16 @@ export class PnaRecapList extends LitElement {
         align-items: baseline;
         justify-content: space-between;
         column-gap: var(--pna-gap);
-        min-height: var(--pna-tap);
+        min-height: 48px;
         padding: var(--pna-gap-sm) 0;
       }
 
       li.pending h2 {
-        color: var(--pna-text-dim);
+        font-size: 0.9375rem;
       }
 
       .state {
-        font-size: 0.9rem;
+        font-size: 0.8125rem;
         color: var(--pna-text-dim);
       }
     `,
@@ -161,7 +172,7 @@ export class PnaRecapList extends LitElement {
     const id = `${this.idBase}-${index}`;
     return html`<li>
       <a
-        class="recap"
+        class="recap press"
         href=${routeHref({ name: "recap", topicId: entry.topicId, year: entry.year })}
         aria-labelledby=${`${id}-title`}
         aria-describedby=${`${id}-topic ${id}-gist`}

@@ -1,6 +1,5 @@
 import { css, html, LitElement } from "lit";
 import { emit } from "../events.js";
-import { drawnCss, drawnRule, nextSeed } from "../sketch/drawn.js";
 import { baseCss } from "../styles/tokens.js";
 
 /** The sticky top bar: optional back button, title, and a slot for actions. */
@@ -18,8 +17,6 @@ export class PnaAppBar extends LitElement {
   /** 1 by default; 0 makes the title plain text, for a reading screen whose article carries the page's h1. */
   declare headingLevel: 0 | 1;
 
-  private readonly seed = nextSeed();
-
   constructor() {
     super();
     this.heading = "";
@@ -36,7 +33,6 @@ export class PnaAppBar extends LitElement {
 
   static override styles = [
     baseCss,
-    drawnCss,
     css`
       :host {
         display: block;
@@ -45,14 +41,27 @@ export class PnaAppBar extends LitElement {
         z-index: 10;
         background: var(--pna-bg);
         padding-top: env(safe-area-inset-top);
+        border-bottom: 1px solid var(--pna-line);
       }
 
+      /* The actions move to a line of their own when large text leaves the title no room. */
       .bar {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         gap: var(--pna-gap-sm);
-        min-height: 52px;
-        padding: 6px var(--pna-gap);
+        min-height: 56px;
+        padding: 4px var(--pna-gap-sm) 4px var(--pna-page);
+      }
+
+      .bar > .grow {
+        flex: 1 1 6rem;
+        min-width: 6rem;
+      }
+
+      slot[name="actions"] {
+        display: flex;
+        margin-left: auto;
       }
 
       .back {
@@ -89,9 +98,13 @@ export class PnaAppBar extends LitElement {
       .title {
         outline: none;
         margin: 0;
-        font-size: 1.05rem;
-        font-weight: 600;
-        line-height: 1.25;
+        font-family: var(--pna-head);
+        font-stretch: var(--pna-head-stretch);
+        font-size: 1.25rem;
+        font-weight: 800;
+        line-height: 1.2;
+        /* Large text wraps the title rather than cutting it off. */
+        overflow-wrap: anywhere;
       }
 
       .subtitle {
@@ -113,14 +126,13 @@ export class PnaAppBar extends LitElement {
           : null}
         <div class="grow">
           ${this.headingLevel === 0
-            ? html`<div class="title truncate" tabindex="-1">${this.heading}</div>`
-            : html`<h1 class="title truncate" tabindex="-1">${this.heading}</h1>`}
+            ? html`<div class="title" tabindex="-1">${this.heading}</div>`
+            : html`<h1 class="title" tabindex="-1">${this.heading}</h1>`}
           ${this.subtitle ? html`<div class="subtitle truncate">${this.subtitle}</div>` : null}
         </div>
         <slot name="actions"></slot>
       </div>
       <slot name="tabs"></slot>
-      ${drawnRule(this.seed)}
     `;
   }
 }

@@ -1,6 +1,5 @@
-import { css, html, LitElement, nothing } from "lit";
+import { css, html, LitElement } from "lit";
 import { emit } from "../events.js";
-import { drawnCss, drawnOval, nextSeed } from "../sketch/drawn.js";
 import { baseCss } from "../styles/tokens.js";
 
 export interface ChoiceOption {
@@ -9,7 +8,8 @@ export interface ChoiceOption {
 }
 
 /**
- * One choice of several, as radios drawn by hand: a pencil ring and a dot.
+ * One choice of several, marked as a paper marks its current section: the
+ * chosen word in bold over a 2px ink rule that grows in, like `ui-chip`.
  * Like `ui-check`, the native radios stay in place, transparent over each row,
  * and all of them live in this one shadow root, so the browser groups them:
  * arrow keys move the choice and a screen reader says "1 of 4".
@@ -28,8 +28,6 @@ export class UiChoice extends LitElement {
   declare value: string;
   declare options: readonly ChoiceOption[];
 
-  private readonly seed = nextSeed();
-
   constructor() {
     super();
     this.legend = "";
@@ -40,7 +38,6 @@ export class UiChoice extends LitElement {
 
   static override styles = [
     baseCss,
-    drawnCss,
     css`
       :host {
         display: block;
@@ -54,7 +51,7 @@ export class UiChoice extends LitElement {
 
       legend {
         padding: 0 0 4px;
-        font-size: 0.85rem;
+        font-size: 0.8125rem;
         color: var(--pna-text-dim);
       }
 
@@ -62,9 +59,12 @@ export class UiChoice extends LitElement {
         position: relative;
         display: flex;
         align-items: center;
-        gap: var(--pna-gap-sm);
-        min-height: var(--pna-tap);
+        min-height: 48px;
+        color: var(--pna-text-dim);
+        border-bottom: 1px solid var(--pna-line);
         cursor: pointer;
+        transition: transform var(--pna-dur-release) var(--pna-ease-out);
+        -webkit-tap-highlight-color: transparent;
         /* The sticky save bar of a form never hides the focused row. */
         scroll-margin-bottom: 80px;
       }
@@ -79,37 +79,52 @@ export class UiChoice extends LitElement {
         cursor: pointer;
       }
 
-      .dot {
+      label:active {
+        transform: translateY(1px);
+        transition-duration: var(--pna-dur-press);
+      }
+
+      /* The bold word is measured in advance, so choosing never reflows the row. */
+      .text {
         position: relative;
-        display: grid;
-        place-items: center;
-        flex: none;
-        width: 26px;
-        height: 26px;
+        display: inline-grid;
+        padding-block: 4px;
+        overflow-wrap: anywhere;
+      }
+
+      .text::after {
+        /* Empty alternative text: the copy only reserves width, a screen reader never hears it. */
+        content: attr(data-text) / "";
+        height: 0;
+        overflow: hidden;
+        visibility: hidden;
+        font-weight: 650;
+      }
+
+      .rule {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 2px;
+        background: var(--pna-text);
+        transform: scaleX(0);
+        transform-origin: left;
+        transition: transform var(--pna-dur-2) var(--pna-ease-out);
+      }
+
+      .chosen {
         color: var(--pna-text);
+        font-weight: 650;
       }
 
-      .dot .oval {
-        inset: 0;
-        width: 100%;
-        height: 100%;
+      .chosen .rule {
+        transform: scaleX(1);
       }
 
-      .mark {
-        width: 10px;
-        height: 10px;
-        border-radius: 50%;
-        background: currentColor;
-      }
-
-      input:focus-visible + .dot {
+      input:focus-visible ~ .text {
         outline: 2px solid var(--pna-text);
-        outline-offset: 3px;
-        border-radius: 50%;
-      }
-
-      input:checked ~ .text {
-        font-weight: 600;
+        outline-offset: 4px;
       }
     `,
   ];
@@ -123,7 +138,7 @@ export class UiChoice extends LitElement {
     return html`<fieldset>
       <legend>${this.legend}</legend>
       ${this.options.map(
-        (option) => html`<label>
+        (option) => html`<label class=${option.value === this.value ? "chosen" : ""}>
           <input
             type="radio"
             name=${this.name}
@@ -131,11 +146,7 @@ export class UiChoice extends LitElement {
             .checked=${option.value === this.value}
             @change=${() => this.choose(option.value)}
           />
-          <span class="dot" aria-hidden="true"
-            >${drawnOval(this.seed + option.value.length)}
-            ${option.value === this.value ? html`<span class="mark"></span>` : nothing}</span
-          >
-          <span class="text">${option.label}</span>
+          <span class="text" data-text=${option.label}>${option.label}<span class="rule" aria-hidden="true"></span></span>
         </label>`,
       )}
     </fieldset>`;

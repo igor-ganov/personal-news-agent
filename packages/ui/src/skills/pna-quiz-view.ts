@@ -70,27 +70,47 @@ export class PnaQuizView extends LitElement {
 
       .question {
         padding: var(--pna-gap) 0;
-        border-bottom: 1px solid var(--pna-border);
+        border-bottom: 1px solid var(--pna-line);
       }
 
       .prompt {
-        font-weight: 500;
+        font-family: var(--pna-head);
+        font-stretch: var(--pna-head-stretch);
+        font-size: 1.15rem;
+        font-weight: 700;
+        line-height: 1.25;
         margin-bottom: var(--pna-gap-sm);
+        overflow-wrap: anywhere;
       }
 
       .option {
         display: flex;
         align-items: flex-start;
         gap: var(--pna-gap-sm);
-        min-height: var(--pna-tap);
-        padding: 6px 0;
+        min-height: 48px;
+        padding: 10px 0;
+        border-top: 1px solid var(--pna-line);
         cursor: pointer;
+        overflow-wrap: anywhere;
+        transition: transform var(--pna-dur-release) var(--pna-ease-out);
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      .option:active {
+        transform: translateY(1px);
+        transition-duration: var(--pna-dur-press);
       }
 
       .option input {
-        margin-top: 4px;
+        flex: none;
+        margin: 2px 0 0;
         width: 20px;
         height: 20px;
+      }
+
+      .option input:focus-visible {
+        outline: 2px solid var(--pna-text);
+        outline-offset: 2px;
       }
 
       .verdict {
@@ -99,20 +119,24 @@ export class PnaQuizView extends LitElement {
 
       .explanation {
         margin: var(--pna-gap-sm) 0 0;
-        padding-left: 8px;
-        border-left: 2px solid var(--pna-border);
-        font-size: 0.9rem;
+        padding-left: var(--pna-gap);
+        border-left: 2px solid var(--pna-rule);
+        font-size: 0.9375rem;
         color: var(--pna-text-dim);
       }
 
       .score {
         margin-bottom: var(--pna-gap);
-        font-weight: 600;
+        font-family: var(--pna-head);
+        font-stretch: var(--pna-head-stretch);
+        font-size: 1.4rem;
+        font-weight: 800;
       }
 
       .actions {
         margin-top: var(--pna-gap);
         display: flex;
+        flex-wrap: wrap;
         gap: var(--pna-gap-sm);
       }
 

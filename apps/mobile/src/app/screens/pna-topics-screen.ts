@@ -1,6 +1,6 @@
 import { addTopic, digestTaskKey, type AppError } from "@pna/app";
 import { buildTree, compileFeed, feedBatches, latestNews, type LatestNews, type TopicId } from "@pna/core";
-import { routeHref, type TopicFormValue } from "@pna/ui";
+import { baseCss, pageCss, routeHref, type TopicFormValue } from "@pna/ui";
 import { css, html, type PropertyValues } from "lit";
 import { ConnectedElement } from "../context.js";
 import { close, goBack, navigate, replace } from "../router.js";
@@ -36,16 +36,15 @@ export class PnaTopicsScreen extends ConnectedElement {
     this._setup = NO_SETUP;
   }
 
-  static override styles = css`
-    :host {
-      display: block;
-    }
-
-    main {
-      padding: var(--pna-gap);
-    }
-
-  `;
+  static override styles = [
+    baseCss,
+    pageCss,
+    css`
+      :host {
+        display: block;
+      }
+    `,
+  ];
 
   private save(value: TopicFormValue): void {
     const result = addTopic(this.ctx, {

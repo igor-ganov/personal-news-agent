@@ -36,7 +36,7 @@ export class PnaFocusEditor extends LitElement {
         display: block;
       }
 
-      /* Sections follow one another down the sheet, parted by a pencil rule. */
+      /* Sections follow one another down the sheet, parted by a hairline. */
       .area {
         padding: var(--pna-gap-sm) 0 var(--pna-gap);
         border-top: 1px solid var(--pna-line);
@@ -55,16 +55,18 @@ export class PnaFocusEditor extends LitElement {
         flex: 1;
       }
 
-      .head {
+      .area-head {
         display: flex;
+        flex-wrap: wrap;
         justify-content: space-between;
         align-items: center;
       }
 
       .index {
-        font-style: italic;
-        font-weight: 600;
-        color: var(--pna-text-dim);
+        font-family: var(--pna-head);
+        font-stretch: var(--pna-head-stretch);
+        font-size: 1.1rem;
+        font-weight: 800;
       }
     `,
   ];
@@ -84,7 +86,7 @@ export class PnaFocusEditor extends LitElement {
       ${this.rows.map(
         (row, index) => html`
           <div class="area">
-            <div class="head">
+            <div class="area-head">
               <span class="index">Раздел ${index + 1}</span>
               <ui-button size="sm" variant="ghost" @click=${() =>
                 this.change(this.rows.filter((_, i) => i !== index))}

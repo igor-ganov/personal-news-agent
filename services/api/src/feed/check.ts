@@ -1,5 +1,5 @@
-import { parseModelInstant, type FeedJobInput, type FeedResultPayload } from "@pna/agent";
-import { addMs, isBefore, storyKey } from "@pna/core";
+import { parseModelInstant, toArticleBlocks, type FeedJobInput, type FeedResultPayload } from "@pna/agent";
+import { addMs, isBefore, markableText, storyKey, termsIn } from "@pna/core";
 
 /** News dated a little before the window still counts: sources round their timestamps. */
 const WINDOW_SLACK_MS = 12 * 3_600_000;
@@ -86,10 +86,55 @@ const learningProblems = (input: FeedJobInput) => {
   };
 };
 
+const MAX_NOTE = 140;
+const MAX_TERMS = 3;
+const MAX_EXPLANATION = 300;
+
+type Margins = Pick<News, "note" | "terms" | "gist" | "article" | "url" | "title">;
+
+const noteProblems = (label: string, note: string): string[] => [
+  ...(note.length > MAX_NOTE ? [`${label}: note is ${note.length} characters, at most ${MAX_NOTE}`] : []),
+  ...(/[\r\n]/.test(note) ? [`${label}: note must be one line`] : []),
+];
+
+const termProblems = (label: string, item: Margins): string[] => {
+  const text = markableText({ gist: item.gist, article: toArticleBlocks(item.article) });
+  const names = item.terms.map((one) => one.term.trim().toLowerCase());
+  return [
+    ...(item.terms.length > MAX_TERMS ? [`${label}: at most ${MAX_TERMS} terms, got ${item.terms.length}`] : []),
+    ...item.terms.flatMap((one) => [
+      ...(one.term.trim() ? [] : [`${label}: a term is empty`]),
+      ...(one.term.trim() && termsIn(text, [one]).length === 0 ? [`${label}: term "${one.term}" does not occur in the gist or a paragraph as whole words — copy it verbatim`] : []),
+      ...(one.explanation.trim() ? [] : [`${label}: term "${one.term}" needs an explanation`]),
+      ...(one.explanation.length > MAX_EXPLANATION ? [`${label}: explanation of "${one.term}" is ${one.explanation.length} characters, at most ${MAX_EXPLANATION}`] : []),
+    ]),
+    ...[...new Set(names.filter((name, i) => name && names.indexOf(name) !== i))].map((name) => `${label}: term "${name}" appears twice`),
+  ];
+};
+
+/** NT-2: a note is one short line; terms are few, explained and really in the text. */
+const marginProblems = (item: Margins): string[] => {
+  const label = item.url || item.title;
+  return [...noteProblems(label, item.note), ...termProblems(label, item)];
+};
+
+/** NT-2: the lead is one of this result's news items; no news, no lead. */
+const leadProblems = (result: FeedResultPayload): string[] => {
+  const urls = result.news.map((item) => item.url.trim());
+  const lead = result.lead.trim();
+  return urls.length === 0 && lead === ""
+    ? []
+    : urls.includes(lead) && lead !== ""
+      ? []
+      : [`lead must be the url of a news item of this result (got "${result.lead}")${urls.length === 0 ? " — with no news leave it empty" : ""}`];
+};
+
 /** FD-4: every reason a feed result is refused, all at once, so one resubmission can fix them all. */
 export const checkFeed = (input: FeedJobInput, result: FeedResultPayload): string[] => [
   ...quotaProblems(input, result),
   ...urlProblems(input, result),
   ...result.news.flatMap(newsProblems(input)),
   ...result.learning.flatMap(learningProblems(input)),
+  ...[...result.news, ...result.learning].flatMap(marginProblems),
+  ...leadProblems(result),
 ];

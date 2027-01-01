@@ -25,11 +25,13 @@ import {
 import { createSecretStore } from "@pna/storage";
 import "@fontsource-variable/literata";
 import "@fontsource/caveat/600.css";
+import "@fontsource-variable/noto-serif/wdth.css";
 import { tokensCss } from "@pna/ui";
 import { setAppContext } from "./context.js";
 import { registerDiagramRenderer } from "./diagrams.js";
 import { apiBaseUrl, passkeyAgent, platformStore, secretStore } from "./platform.js";
 import { jobPollingWarning } from "./job-warning.js";
+import { loadReading } from "./reading.js";
 import "./screens/pna-app.js";
 import "./screens/pna-sign-in-screen.js";
 
@@ -46,6 +48,7 @@ export const start = async (mount: HTMLElement): Promise<void> => {
   injectTokens();
 
   const kv = platformStore();
+  await loadReading(kv);
   const secrets = createSecretStore(secretStore());
   const auth = authWiring(kv);
 

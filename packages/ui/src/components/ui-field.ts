@@ -52,7 +52,7 @@ export class UiField extends LitElement {
 
       label {
         display: block;
-        font-size: 0.85rem;
+        font-size: 0.8125rem;
         color: var(--pna-text-dim);
         margin-bottom: 4px;
       }
@@ -63,7 +63,7 @@ export class UiField extends LitElement {
         min-height: var(--pna-tap);
         padding: 8px 2px;
         border: none;
-        border-bottom: 1.5px solid var(--pna-text-dim);
+        border-bottom: 1.5px solid var(--pna-border);
         border-radius: 0;
         background: transparent;
         color: var(--pna-text);
@@ -71,21 +71,22 @@ export class UiField extends LitElement {
         resize: none;
       }
 
-      /* A ruled sheet: each line of text sits on a pencil rule. */
-      /* The sheet grows with what is written: no grip to drag, no inner scroll. */
+      /* The text grows with what is written: no grip to drag, no inner scroll. */
       textarea {
-        --rule: 1.6em;
         field-sizing: content;
-        min-height: calc(var(--rule) * 3);
-        line-height: var(--rule);
-        padding-top: 0;
-        border-bottom: none;
-        background-image: repeating-linear-gradient(
-          180deg,
-          transparent 0 calc(var(--rule) - 1px),
-          var(--pna-line) calc(var(--rule) - 1px) var(--rule)
-        );
-        background-attachment: local;
+        min-height: calc(1.6em * 3);
+        line-height: 1.6;
+      }
+
+      input::placeholder,
+      textarea::placeholder {
+        color: var(--pna-text-dim);
+      }
+
+      input:disabled,
+      textarea:disabled {
+        color: var(--pna-text-dim);
+        border-bottom-style: dotted;
       }
 
       input:focus,
@@ -98,7 +99,7 @@ export class UiField extends LitElement {
       .hint,
       .error {
         margin: 4px 0 0;
-        font-size: 0.8rem;
+        font-size: 0.8125rem;
       }
 
       .hint {

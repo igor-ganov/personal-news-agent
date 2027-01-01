@@ -3,6 +3,7 @@ import { authError, type AuthError } from "@pna/auth";
 import type { Result } from "@pna/core";
 import { css, html, LitElement } from "lit";
 import { appContext } from "../context.js";
+import { baseCss } from "@pna/ui";
 import "@pna/ui";
 
 type Phase = "asking" | "idle";
@@ -30,12 +31,14 @@ export class PnaSignInScreen extends LitElement {
     this._error = "";
   }
 
-  static override styles = css`
+  static override styles = [
+    baseCss,
+    css`
     :host {
       display: grid;
-      min-height: 100vh;
+      min-height: 100dvh;
       place-items: center;
-      padding: var(--pna-gap);
+      padding: var(--pna-page);
       box-sizing: border-box;
     }
 
@@ -48,14 +51,16 @@ export class PnaSignInScreen extends LitElement {
 
     h1 {
       margin: 0;
-      font-size: 1.5rem;
+      font-size: 2rem;
+      line-height: 1.1;
     }
 
     p {
       margin: 0;
       color: var(--pna-text-dim);
     }
-  `;
+  `,
+  ];
 
   override connectedCallback(): void {
     super.connectedCallback();

@@ -58,6 +58,7 @@ export class PnaHomeFeed extends LitElement {
     error: { type: String },
     now: { type: String },
     noTopics: { type: Boolean },
+    controlsOnly: { type: Boolean, attribute: "controls-only" },
     _expanded: { state: true },
   };
 
@@ -77,6 +78,8 @@ export class PnaHomeFeed extends LitElement {
   declare now: string;
   /** No root topic is in the feed: the empty feed says so instead of promising a run. */
   declare noTopics: boolean;
+  /** Only the kind chips and the filters: the edition's archive carries them (ED-11). */
+  declare controlsOnly: boolean;
   /** The reader opened the filters; only the reader closes them again. */
   private declare _expanded: boolean;
 
@@ -92,6 +95,7 @@ export class PnaHomeFeed extends LitElement {
     this.error = "";
     this.now = "";
     this.noTopics = false;
+    this.controlsOnly = false;
     this._expanded = false;
   }
 
@@ -224,6 +228,69 @@ export class PnaHomeFeed extends LitElement {
       ui-notice {
         margin-top: var(--pna-gap);
       }
+
+      /* MO-7: the shape of an edition while the first page loads, with a soft sweep. */
+      .skeleton {
+        padding-top: var(--pna-gap);
+      }
+
+      .skeleton .bone {
+        position: relative;
+        display: block;
+        height: 0.9rem;
+        margin: 0 0 var(--pna-gap-sm);
+        background: var(--pna-surface-2);
+        overflow: hidden;
+      }
+
+      .skeleton .bone::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(90deg, transparent, var(--pna-bg), transparent);
+        transform: translateX(-100%);
+        animation: sweep 1.4s linear 4;
+      }
+
+      .skeleton .mast {
+        height: 2.4rem;
+        width: 70%;
+        margin: var(--pna-gap) auto var(--pna-gap);
+      }
+
+      .skeleton .rule {
+        height: 3px;
+        margin-bottom: var(--pna-gap-lg);
+        border-bottom: 3px double var(--pna-line);
+        background: none;
+      }
+
+      .skeleton .story {
+        padding: var(--pna-gap) 0;
+        border-bottom: 1px solid var(--pna-line);
+      }
+
+      .skeleton .head {
+        height: 1.3rem;
+        width: 85%;
+      }
+
+      .skeleton .short {
+        width: 40%;
+      }
+
+      @keyframes sweep {
+        to {
+          transform: translateX(100%);
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .skeleton .bone::after {
+          animation: none;
+          display: none;
+        }
+      }
     `,
   ];
 
@@ -333,8 +400,18 @@ export class PnaHomeFeed extends LitElement {
   }
 
 
+  private renderSkeleton(): TemplateResult {
+    const story = html`<div class="story">
+      <span class="bone short"></span><span class="bone head"></span><span class="bone"></span>
+    </div>`;
+    return html`<div class="skeleton" aria-hidden="true">
+      <span class="bone mast"></span><span class="bone rule"></span>${story}${story}${story}${story}
+    </div>`;
+  }
+
   private renderEmpty(): TemplateResult | typeof nothing {
     if (this.error) return html`<ui-notice tone="error" .message=${this.error}></ui-notice>`;
+    if (this.loading && !this.filtered()) return this.renderSkeleton();
     if (this.loading) return html`<ui-notice tone="info" message="Загружаем ленту…"></ui-notice>`;
     if (this.filtered())
       return html`<ui-notice tone="empty" message="Под эти фильтры ничего нет"
@@ -360,12 +437,13 @@ export class PnaHomeFeed extends LitElement {
   }
 
   override render() {
+    if (this.controlsOnly) return html`<div class="controls">${this.renderKinds()} ${this.renderFilters()}</div>`;
     const items = interleaveFeed(this.items);
     return html`<section aria-label="Лента">
       ${this.renderSchedule()}
       <div class="controls">${this.renderKinds()} ${this.renderFilters()}</div>
       <p class="visually-hidden" role="status">
-        ${this.loading || this.error || !this.status ? "" : countLine(items.length)}
+        ${this.loading && !this.filtered() ? "Загружаем выпуск…" : this.loading || this.error || !this.status ? "" : countLine(items.length)}
       </p>
       ${this.error && items.length > 0 ? html`<ui-notice tone="error" .message=${this.error}></ui-notice>` : nothing}
       ${items.length > 0 ? this.renderCards(items) : this.renderEmpty()}

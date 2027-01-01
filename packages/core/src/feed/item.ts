@@ -35,6 +35,18 @@ export interface FeedItem {
   readonly imageUrl?: string;
   /** When the feed run that brought it finished. */
   readonly addedAt: Instant;
+  /** NT-1: one line on why it matters to this reader; absent when there is no concrete reason. */
+  readonly note?: string;
+  /** NT-1: hard words of the text, each with a plain explanation; absent or empty when none. */
+  readonly terms?: readonly FeedTerm[];
+  /** ED-2: the coworker picked it as the lead story of its run. */
+  readonly lead?: true;
+}
+
+/** A hard word that occurs in an item's text, and what it means. */
+export interface FeedTerm {
+  readonly term: string;
+  readonly explanation: string;
 }
 
 /** FD-8: what the feed screen says about the schedule. */
@@ -45,4 +57,6 @@ export interface FeedStatus {
   readonly nextRunAt: Instant;
   /** A run is ordered or running and waits for the coworker. */
   readonly pending: "none" | "queued" | "running";
+  /** ED-1: how many runs of this account have finished, the edition's number; absent from an older server. */
+  readonly edition?: number;
 }

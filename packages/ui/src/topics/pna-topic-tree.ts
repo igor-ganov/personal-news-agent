@@ -3,6 +3,7 @@ import { css, html, LitElement, type TemplateResult } from "lit";
 import { emit } from "../events.js";
 import { formatDateTimeExact, formatNews, formatSubtopics } from "../format/labels.js";
 import { drawnIcon, iconCss } from "../sketch/icons.js";
+import { pageCss, pressCss } from "../styles/page.js";
 import { baseCss } from "../styles/tokens.js";
 import "../components/ui-button.js";
 import "../components/ui-pencil-button.js";
@@ -39,6 +40,8 @@ export class PnaTopicTree extends LitElement {
 
   static override styles = [
     baseCss,
+    pageCss,
+    pressCss,
     iconCss,
     css`
       :host {
@@ -52,9 +55,9 @@ export class PnaTopicTree extends LitElement {
       }
 
       ul ul {
-        margin-left: 14px;
-        padding-left: 10px;
-        border-left: 1px dashed var(--pna-line);
+        margin-left: 6px;
+        padding-left: 12px;
+        border-left: 1px solid var(--pna-line);
       }
 
       li {
@@ -75,8 +78,8 @@ export class PnaTopicTree extends LitElement {
         flex-direction: column;
         align-items: flex-start;
         gap: 2px;
-        min-height: var(--pna-tap);
-        padding: 8px 2px 9px;
+        min-height: 48px;
+        padding: 10px 0;
         border: none;
         background: none;
         color: inherit;
@@ -85,18 +88,24 @@ export class PnaTopicTree extends LitElement {
         cursor: pointer;
       }
 
-      .open[aria-current="true"] .title {
-        font-weight: 650;
-      }
-
+      /* A topic reads as a headline of the paper's index. */
       .title {
-        font-weight: 500;
-        font-size: 1.05rem;
+        font-family: var(--pna-head);
+        font-stretch: var(--pna-head-stretch);
+        font-weight: 700;
+        font-size: 1.25rem;
+        line-height: 1.2;
+        overflow-wrap: anywhere;
       }
 
-      .meta {
-        font-size: 0.78rem;
-        color: var(--pna-text-dim);
+      ul ul .title {
+        font-size: 1.1rem;
+      }
+
+      /* The topic open now is the one red of the list. */
+      .open[aria-current="true"] .title {
+        font-weight: 800;
+        color: var(--pna-spot);
       }
 
       .twisty {
@@ -142,7 +151,7 @@ export class PnaTopicTree extends LitElement {
       <li>
         <div class="row">
           <button
-            class="open"
+            class="open press"
             aria-current=${this.selected === id ? "true" : "false"}
             @click=${() => emit<TopicId>(this, "topic-open", id)}
           >

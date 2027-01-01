@@ -1,7 +1,7 @@
 import { clearApiKey, generatorCredentials, patchSettings, saveApiKey } from "@pna/app";
 import type { Settings } from "@pna/core";
 import { maskSecret } from "@pna/storage";
-import { drawnIcon, iconCss, routeHref } from "@pna/ui";
+import { baseCss, drawnIcon, iconCss, pageCss, pressCss, routeHref } from "@pna/ui";
 import { css, html } from "lit";
 import { ConnectedElement } from "../context.js";
 import { goBack, navigate } from "../router.js";
@@ -24,13 +24,9 @@ export class PnaSettingsScreen extends ConnectedElement {
     this._server = "";
   }
 
-  static override styles = [iconCss, css`
+  static override styles = [baseCss, pageCss, pressCss, iconCss, css`
     :host {
       display: block;
-    }
-
-    main {
-      padding: var(--pna-gap);
     }
 
     .account {
@@ -38,22 +34,24 @@ export class PnaSettingsScreen extends ConnectedElement {
       align-items: center;
       justify-content: space-between;
       width: 100%;
-      min-height: var(--pna-tap);
+      min-height: 48px;
       margin-bottom: var(--pna-gap-lg);
-      padding: 8px 2px;
+      padding: 8px 0;
       border: none;
       border-bottom: 1px solid var(--pna-line);
       background: none;
       color: inherit;
-      font: inherit;
-      font-weight: 600;
+      font-family: var(--pna-head);
+      font-stretch: var(--pna-head-stretch);
+      font-size: 1.2rem;
+      font-weight: 800;
       text-align: left;
       cursor: pointer;
     }
 
     .account:focus-visible {
       outline: 2px solid var(--pna-text);
-      outline-offset: 2px;
+      outline-offset: -2px;
     }
 
     .account .icon {
@@ -62,7 +60,7 @@ export class PnaSettingsScreen extends ConnectedElement {
 
     .note {
       margin-top: var(--pna-gap-lg);
-      font-size: 0.85rem;
+      font-size: 0.8125rem;
       color: var(--pna-text-dim);
     }
   `];
@@ -108,7 +106,7 @@ export class PnaSettingsScreen extends ConnectedElement {
       <pna-app-bar heading="Настройки" canGoBack @go-back=${() => goBack()}></pna-app-bar>
 
       <main>
-        <button class="account" @click=${() => navigate(routeHref({ name: "account" }))}>
+        <button class="account press" @click=${() => navigate(routeHref({ name: "account" }))}>
           <span>Аккаунт и синхронизация</span>
           ${drawnIcon("next")}
         </button>

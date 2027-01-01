@@ -1,5 +1,4 @@
 import { css, html, LitElement } from "lit";
-import { drawnCss, drawnFrame, nextSeed } from "../sketch/drawn.js";
 import { baseCss } from "../styles/tokens.js";
 
 export type NoticeTone = "info" | "error" | "empty";
@@ -14,8 +13,6 @@ export class UiNotice extends LitElement {
   declare tone: NoticeTone;
   declare message: string;
 
-  private readonly seed = nextSeed();
-
   constructor() {
     super();
     this.tone = "info";
@@ -24,16 +21,15 @@ export class UiNotice extends LitElement {
 
   static override styles = [
     baseCss,
-    drawnCss,
     css`
       :host {
         display: block;
       }
 
       .notice {
-        position: relative;
         padding: var(--pna-gap);
-        font-size: 0.95rem;
+        font-size: 0.9375rem;
+        overflow-wrap: anywhere;
       }
 
       .info {
@@ -41,7 +37,10 @@ export class UiNotice extends LitElement {
         padding-inline: 0;
       }
 
+      /* An error is set off by a rule in the warning colour down its side, as a correction in the margin. */
       .error {
+        padding-block: var(--pna-gap-sm);
+        border-left: 2px solid var(--pna-danger);
         color: var(--pna-danger);
       }
 
@@ -66,7 +65,6 @@ export class UiNotice extends LitElement {
         ${this.message ? html`<div>${this.message}</div>` : null}
         <slot></slot>
         <div class="actions"><slot name="actions"></slot></div>
-        ${this.tone === "error" ? drawnFrame(this.seed, 36) : null}
       </div>
     `;
   }

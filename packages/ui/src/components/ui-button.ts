@@ -1,22 +1,16 @@
 import { css, html, LitElement, nothing } from "lit";
-import { drawnCss, drawnFrame, drawnUnder, nextSeed } from "../sketch/drawn.js";
 import { baseCss } from "../styles/tokens.js";
 
 /**
- * The app's only button. How it is drawn says how much it matters: the main
- * action of a screen is boxed, a secondary one underlined, a quiet one is plain
- * text. Every size is a full 44px tap target, and `busy` shows progress
- * without changing the layout.
+ * The app's only button. How it is printed says how much it matters: the main
+ * action of a screen is a solid ink block, a secondary one an underlined word,
+ * a quiet one plain text. Every size is a full 44px tap target, a press answers
+ * at once (MO-3), and `busy` shows progress without changing the layout.
  */
 type Variant = "primary" | "secondary" | "ghost" | "danger";
 
-/** What goes under the label: an underline marks a tappable word that has no box. */
-const MARK: Readonly<Record<Variant, (seed: number) => unknown>> = {
-  primary: () => null,
-  secondary: drawnUnder,
-  ghost: () => null,
-  danger: drawnUnder,
-};
+/** Which variants carry an underline under their word. */
+const UNDERLINED: ReadonlySet<Variant> = new Set(["secondary", "danger"]);
 
 export class UiButton extends LitElement {
   static override properties = {
@@ -37,8 +31,6 @@ export class UiButton extends LitElement {
    */
   declare unavailable: boolean;
 
-  private readonly seed = nextSeed();
-
   constructor() {
     super();
     this.unavailable = false;
@@ -58,7 +50,6 @@ export class UiButton extends LitElement {
 
   static override styles = [
     baseCss,
-    drawnCss,
     css`
       :host {
         display: inline-flex;
@@ -73,32 +64,31 @@ export class UiButton extends LitElement {
         min-height: var(--pna-tap);
         padding: 0 16px;
         border: none;
+        border-radius: 0;
         background: none;
         color: var(--pna-text);
         font: inherit;
         font-weight: 500;
         cursor: pointer;
         width: 100%;
-        transition: transform 0.08s ease;
+        transition: transform var(--pna-dur-release) var(--pna-ease-out), opacity var(--pna-dur-release) var(--pna-ease-out);
         -webkit-tap-highlight-color: transparent;
       }
 
-      .caption {
-        position: relative;
+      button:active:not(:disabled):not([aria-disabled="true"]) {
+        transform: scale(0.97);
+        transition-duration: var(--pna-dur-press);
       }
 
-      .under {
-        color: var(--pna-text-dim);
-      }
-
-      button:active {
-        transform: translateY(1px);
+      .caption.underlined {
+        text-decoration: underline;
+        text-decoration-thickness: 1.5px;
+        text-underline-offset: 5px;
       }
 
       button:focus-visible {
         outline: 2px solid var(--pna-text);
         outline-offset: 3px;
-        border-radius: var(--pna-radius-sm);
       }
 
       button:disabled,
@@ -110,7 +100,7 @@ export class UiButton extends LitElement {
       :host([size="sm"]) button,
       button.sm {
         padding: 0 10px;
-        font-size: 0.9rem;
+        font-size: 0.9375rem;
       }
 
       button.secondary,
@@ -120,12 +110,15 @@ export class UiButton extends LitElement {
       }
 
       button.primary {
-        font-weight: 650;
+        min-height: 48px;
         padding-inline: 20px;
+        background: var(--pna-accent);
+        color: var(--pna-accent-text);
+        font-weight: 600;
       }
 
-      button.primary .frame path {
-        stroke-width: 2;
+      button.primary:focus-visible {
+        outline-color: var(--pna-accent);
       }
 
       button.ghost {
@@ -133,15 +126,8 @@ export class UiButton extends LitElement {
         color: var(--pna-text-dim);
       }
 
-      button.danger,
-      button.danger .under {
+      button.danger {
         color: var(--pna-danger);
-      }
-
-      @media (prefers-reduced-motion: reduce) {
-        button {
-          transition: none;
-        }
       }
 
       .spinner {
@@ -176,8 +162,7 @@ export class UiButton extends LitElement {
         part="button"
       >
         ${this.busy ? html`<span class="spinner" aria-hidden="true"></span>` : null}
-        <span class="caption"><slot></slot>${MARK[this.variant](this.seed)}</span>
-        ${this.variant === "primary" ? drawnFrame(this.seed, 36) : null}
+        <span class="caption ${UNDERLINED.has(this.variant) ? "underlined" : ""}"><slot></slot></span>
       </button>
     `;
   }

@@ -1,8 +1,11 @@
 import { css, html, LitElement } from "lit";
-import { drawnCss, drawnFrame, nextSeed } from "../sketch/drawn.js";
 import { baseCss } from "../styles/tokens.js";
 
-/** A surface with a title row and a body. The whole content area is one slot. */
+/**
+ * A block of the page with a title row and a body. The whole content area is one
+ * slot. Like a paper, it is set off by a hairline above, never boxed: no
+ * frame, no radius, no shadow; `flat` drops the rule and the padding.
+ */
 export class UiCard extends LitElement {
   static override properties = {
     heading: { type: String },
@@ -14,8 +17,6 @@ export class UiCard extends LitElement {
   declare subtitle: string;
   declare flat: boolean;
 
-  private readonly seed = nextSeed();
-
   constructor() {
     super();
     this.heading = "";
@@ -25,23 +26,19 @@ export class UiCard extends LitElement {
 
   static override styles = [
     baseCss,
-    drawnCss,
     css`
       :host {
         display: block;
       }
 
       .card {
-        position: relative;
-        padding: 14px 16px;
-      }
-
-      .card > .frame {
-        color: var(--pna-text-dim);
+        padding: var(--pna-gap) 0;
+        border-top: 1px solid var(--pna-line);
       }
 
       .card.flat {
         padding: 0;
+        border-top: none;
       }
 
       header {
@@ -54,13 +51,13 @@ export class UiCard extends LitElement {
 
       h2 {
         margin: 0;
-        font-size: 1rem;
-        font-weight: 600;
+        font-size: 1.2rem;
+        line-height: 1.2;
       }
 
       .subtitle {
         margin: 2px 0 0;
-        font-size: 0.85rem;
+        font-size: 0.8125rem;
         color: var(--pna-text-dim);
       }
     `,
@@ -82,7 +79,6 @@ export class UiCard extends LitElement {
             `
           : null}
         <slot></slot>
-        ${this.flat ? null : drawnFrame(this.seed)}
       </section>
     `;
   }

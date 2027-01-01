@@ -64,6 +64,7 @@ export class PnaSourceList extends LitElement {
 
       header {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
         gap: var(--pna-gap-sm);
@@ -71,7 +72,7 @@ export class PnaSourceList extends LitElement {
       }
 
       .counts {
-        font-size: 0.85rem;
+        font-size: 0.8125rem;
         color: var(--pna-text-dim);
       }
 
@@ -79,14 +80,16 @@ export class PnaSourceList extends LitElement {
         display: flex;
         flex-direction: column;
         gap: var(--pna-gap-sm);
-        padding: var(--pna-gap-sm);
-        border: 1px dashed var(--pna-border);
-        border-radius: var(--pna-radius-sm);
+        /* The one filled box of the screen: the source being added. */
+        padding: var(--pna-gap);
+        background: var(--pna-surface-2);
         margin-bottom: var(--pna-gap);
       }
 
       .add-actions {
         display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
         gap: var(--pna-gap-sm);
       }
 

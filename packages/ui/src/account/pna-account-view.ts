@@ -2,6 +2,7 @@ import type { Account, Instant, PasskeyRef } from "@pna/core";
 import { css, html, LitElement } from "lit";
 import { emit } from "../events.js";
 import { formatDate, formatDateTime } from "../format/labels.js";
+import { pageCss, pressCss } from "../styles/page.js";
 import { baseCss } from "../styles/tokens.js";
 import "../components/ui-button.js";
 import "../components/ui-field.js";
@@ -71,6 +72,8 @@ export class PnaAccountView extends LitElement {
 
   static override styles = [
     baseCss,
+    pageCss,
+    pressCss,
     css`
       :host {
         display: block;
@@ -82,21 +85,20 @@ export class PnaAccountView extends LitElement {
 
       .link {
         overflow-wrap: anywhere;
-        font-size: 0.8rem;
+        font-size: 0.8125rem;
         color: var(--pna-text-dim);
         margin: var(--pna-gap-sm) 0;
       }
 
-      h3 {
-        margin: 0 0 var(--pna-gap-sm);
-        font-size: 0.95rem;
-        font-style: italic;
-        font-weight: 600;
-        color: var(--pna-text-dim);
+      /* Leaving the account is the last thing on the screen, set apart by a rule. */
+      .sign-out {
+        margin-top: calc(var(--pna-gap-lg) * 2);
+        padding-top: var(--pna-gap);
+        border-top: 1px solid var(--pna-line);
       }
 
       .hint {
-        font-size: 0.85rem;
+        font-size: 0.8125rem;
         color: var(--pna-text-dim);
       }
 
@@ -112,9 +114,10 @@ export class PnaAccountView extends LitElement {
         align-items: center;
         justify-content: space-between;
         gap: var(--pna-gap-sm);
+        flex-wrap: wrap;
         padding: var(--pna-gap-sm) 0;
-        border-bottom: 1px solid var(--pna-border);
-        min-height: var(--pna-tap);
+        border-bottom: 1px solid var(--pna-line);
+        min-height: 48px;
       }
 
       .key:last-child {
@@ -122,11 +125,13 @@ export class PnaAccountView extends LitElement {
       }
 
       .key-name {
-        font-weight: 600;
+        font-weight: 650;
+        overflow-wrap: anywhere;
       }
 
       .email {
         font-family: var(--pna-mono);
+        overflow-wrap: anywhere;
       }
 
       ul.hint {
@@ -144,7 +149,7 @@ export class PnaAccountView extends LitElement {
     return html`
       <div class="signed-out">
         <section>
-          <h3>Вход без пароля</h3>
+          <h3 class="section-head">Вход без пароля</h3>
           <p class="hint">
             Пароля здесь нет, и почта не нужна: аккаунт — это ключ доступа. Он остаётся на
             устройстве и подтверждается так же, как разблокировка экрана. Одна кнопка на всё:
@@ -294,7 +299,7 @@ export class PnaAccountView extends LitElement {
   private renderInvite() {
     return html`
       <section>
-        <h3>Другое устройство</h3>
+        <h3 class="section-head">Другое устройство</h3>
         ${this.invite
           ? html`
               <ui-qr .value=${this.invite.url} label="Ссылка для нового устройства"></ui-qr>
@@ -334,7 +339,7 @@ export class PnaAccountView extends LitElement {
     return html`
       <div class="signed-in">
         <section>
-          <h3>Аккаунт</h3>
+          <h3 class="section-head">Аккаунт</h3>
           ${account.email
             ? html`<p class="email">${account.email}</p>
                 <p class="hint">Адрес — метка аккаунта; вход всё равно даёт ключ</p>`
@@ -367,9 +372,6 @@ export class PnaAccountView extends LitElement {
             <ui-button ?disabled=${this.busy} @click=${() => emit(this, "account-sync", null)}
               >Синхронизировать</ui-button
             >
-            <ui-button variant="danger" ?disabled=${this.busy} @click=${() => emit(this, "account-sign-out", null)}
-              >Выйти</ui-button
-            >
           </div>
           ${this.syncedAt
             ? html`<p class="hint">Последняя синхронизация: ${formatDateTime(this.syncedAt)}</p>`
@@ -378,7 +380,7 @@ export class PnaAccountView extends LitElement {
         </section>
 
         <section>
-          <h3>Ключи доступа</h3>
+          <h3 class="section-head">Ключи доступа</h3>
           ${this.renderKeys()}
           <p class="hint">
             Последний ключ убрать нельзя: без него в аккаунт будет не войти.
@@ -386,6 +388,12 @@ export class PnaAccountView extends LitElement {
         </section>
 
         ${this.renderInvite()}
+
+        <section class="sign-out">
+          <ui-button variant="danger" ?disabled=${this.busy} @click=${() => emit(this, "account-sign-out", null)}
+            >Выйти</ui-button
+          >
+        </section>
       </div>
     `;
   }

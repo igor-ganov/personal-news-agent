@@ -69,8 +69,8 @@ export class PnaSuggestions extends LitElement {
         align-items: center;
         gap: var(--pna-gap-sm);
         width: 100%;
-        min-height: var(--pna-tap);
-        padding: 8px 2px;
+        min-height: 48px;
+        padding: 10px 0;
         border: none;
         border-bottom: 1px solid var(--pna-line);
         background: none;
@@ -78,6 +78,13 @@ export class PnaSuggestions extends LitElement {
         font: inherit;
         text-align: left;
         cursor: pointer;
+        transition: transform var(--pna-dur-release) var(--pna-ease-out);
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      li button:active {
+        transform: scale(0.985);
+        transition-duration: var(--pna-dur-press);
       }
 
       li button:focus-visible {
@@ -94,11 +101,16 @@ export class PnaSuggestions extends LitElement {
       }
 
       .title {
-        font-weight: 600;
+        font-family: var(--pna-head);
+        font-stretch: var(--pna-head-stretch);
+        font-size: 1.1rem;
+        font-weight: 700;
+        line-height: 1.2;
+        overflow-wrap: anywhere;
       }
 
       .summary {
-        font-size: 0.85rem;
+        font-size: 0.8125rem;
         color: var(--pna-text-dim);
       }
 
@@ -109,7 +121,7 @@ export class PnaSuggestions extends LitElement {
 
       .status {
         margin: 0;
-        font-size: 0.85rem;
+        font-size: 0.8125rem;
         color: var(--pna-text-dim);
       }
 

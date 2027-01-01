@@ -13,27 +13,27 @@ const render = async (variant: UiButton["variant"], size: UiButton["size"] = "md
 afterEach(unmountAll);
 
 describe("ui-button — how much a button says about itself", () => {
-  it("draws a box only round the main action of a screen", async () => {
+  // The broadsheet look (VD-4): the main action is a solid ink block, a secondary one an underlined word.
+  it("prints the main action of a screen as a solid block, never a drawn box", async () => {
     const primary = await render("primary");
-    expect(query(primary, "svg.frame")).not.toBeNull();
+    expect(query(primary, "button.primary")).not.toBeNull();
+    expect(query(primary, "svg")).toBeNull();
   });
 
-  it("underlines a secondary action instead of boxing it", async () => {
+  it("underlines a secondary action", async () => {
     const secondary = await render("secondary");
-    expect(query(secondary, "svg.frame")).toBeNull();
-    expect(query(secondary, "svg.under")).not.toBeNull();
+    expect(query(secondary, "button.secondary .caption.underlined")).not.toBeNull();
+    expect(query(secondary, "svg")).toBeNull();
   });
 
   it("leaves a quiet action as plain text", async () => {
     const ghost = await render("ghost");
-    expect(query(ghost, "svg.frame")).toBeNull();
-    expect(query(ghost, "svg.under")).toBeNull();
+    expect(query(ghost, ".underlined")).toBeNull();
   });
 
-  it("underlines a destructive action in the warning colour, never boxes it", async () => {
+  it("underlines a destructive action in the warning colour, never fills it", async () => {
     const danger = await render("danger");
-    expect(query(danger, "svg.frame")).toBeNull();
-    expect(query(danger, "svg.under")).not.toBeNull();
+    expect(query(danger, "button.danger .caption.underlined")).not.toBeNull();
   });
 
   it("keeps a small button a full finger tall", async () => {

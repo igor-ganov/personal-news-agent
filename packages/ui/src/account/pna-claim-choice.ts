@@ -49,16 +49,16 @@ export class PnaClaimChoice extends LitElement {
         display: block;
       }
 
+      /* The one filled box of the screen: a choice that has to be made. */
       .card {
-        border: 1px solid var(--pna-border);
-        border-radius: var(--pna-radius);
         padding: var(--pna-gap);
-        background: var(--pna-surface);
+        background: var(--pna-surface-2);
       }
 
       h3 {
         margin: 0 0 var(--pna-gap-sm);
-        font-size: 1rem;
+        font-size: 1.3rem;
+        line-height: 1.15;
       }
 
       dl {
@@ -66,7 +66,7 @@ export class PnaClaimChoice extends LitElement {
       }
 
       dt {
-        font-size: 0.85rem;
+        font-size: 0.8125rem;
         color: var(--pna-text-dim);
       }
 
@@ -81,7 +81,7 @@ export class PnaClaimChoice extends LitElement {
       }
 
       .hint {
-        font-size: 0.85rem;
+        font-size: 0.8125rem;
         color: var(--pna-text-dim);
         margin: var(--pna-gap-sm) 0 0;
       }

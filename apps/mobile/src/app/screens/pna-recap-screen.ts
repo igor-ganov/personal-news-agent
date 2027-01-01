@@ -1,5 +1,5 @@
 import { loadRecap, type RecapOpened } from "@pna/app";
-import { baseCss, RECAP_PENDING, recapReading } from "@pna/ui";
+import { baseCss, pageCss, RECAP_PENDING, recapReading } from "@pna/ui";
 import { css, html, nothing, type PropertyValues } from "lit";
 import { ConnectedElement } from "../context.js";
 import { goBack } from "../router.js";
@@ -37,13 +37,10 @@ export class PnaRecapScreen extends ConnectedElement {
 
   static override styles = [
     baseCss,
+    pageCss,
     css`
     :host {
       display: block;
-    }
-
-    main {
-      padding: var(--pna-gap) var(--pna-gap) calc(var(--pna-gap-lg) * 2);
     }
 
     .pending {
@@ -53,8 +50,10 @@ export class PnaRecapScreen extends ConnectedElement {
 
     .pending .state {
       margin: 0 0 4px;
-      font-size: 1.1rem;
-      font-weight: 600;
+      font-family: var(--pna-head);
+      font-stretch: var(--pna-head-stretch);
+      font-size: 1.3rem;
+      font-weight: 800;
     }
 
     .pending .detail {

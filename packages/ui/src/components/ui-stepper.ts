@@ -4,7 +4,7 @@ import { baseCss } from "../styles/tokens.js";
 import "./ui-icon-button.js";
 
 /**
- * A small whole number changed one step at a time, with two drawn buttons a
+ * A small whole number changed one step at a time, with two icon buttons a
  * finger can hit — no keyboard pops up, and no value can be typed out of range.
  */
 export class UiStepper extends LitElement {
@@ -45,7 +45,12 @@ export class UiStepper extends LitElement {
 
       output {
         min-width: 4.5em;
+        min-height: var(--pna-tap);
+        display: grid;
+        place-items: center;
+        border-bottom: 1.5px solid var(--pna-border);
         text-align: center;
+        font-weight: 650;
         font-variant-numeric: tabular-nums;
       }
     `,

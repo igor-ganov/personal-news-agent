@@ -16,7 +16,10 @@ export type IconName =
   | "up"
   | "tick"
   | "plus"
-  | "minus";
+  | "minus"
+  | "list"
+  | "arrow"
+  | "year";
 
 const hand = (seed: number): SketchHand => ({ seed, wobble: 0.7 });
 const line = (seed: number) => sketchLine(hand(seed));
@@ -47,6 +50,20 @@ const PATHS: Readonly<Record<IconName, () => string>> = {
   tick: () => `${line(33)(5, 12.5, 10, 17.5)} ${line(34)(10, 17.5, 19.5, 6)}`,
   plus: () => `${line(35)(12, 5, 12, 19)} ${line(36)(5, 12, 19, 12)}`,
   minus: () => line(37)(5, 12, 19, 12),
+  /** A margin arrow pointing at the text, as a hand draws it beside a note. */
+  arrow: () => `${line(55)(4.5, 12.5, 18.5, 12)} ${line(56)(13.5, 7.5, 18.5, 12)} ${line(57)(18.5, 12, 13.5, 16.5)}`,
+  /** A wall calendar: the year in review. */
+  year: () =>
+    [
+      line(61)(5, 7, 19, 7),
+      line(62)(19, 7, 19, 19),
+      line(63)(19, 19, 5, 19),
+      line(64)(5, 19, 5, 7),
+      line(65)(5, 11, 19, 11),
+      line(66)(9, 4.5, 9, 8.5),
+      line(67)(15, 4.5, 15, 8.5),
+    ].join(" "),
+  list: () => `${line(51)(4.5, 6.5, 19.5, 6.5)} ${line(52)(4.5, 12, 19.5, 12)} ${line(53)(4.5, 17.5, 14, 17.5)}`,
 };
 
 /** Drawn once, at module load: icons never change between renders. */

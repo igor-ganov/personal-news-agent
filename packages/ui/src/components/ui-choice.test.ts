@@ -17,7 +17,7 @@ const render = async (value: string) =>
     }),
   );
 
-describe("ui-choice — one of several, drawn by hand", () => {
+describe("ui-choice — one of several, marked as the paper marks its current section", () => {
   it("is a group of real radios under one legend", async () => {
     const element = await render("off");
     expect(query(element, "fieldset legend")?.textContent?.trim()).toBe("В ленте");
@@ -29,9 +29,11 @@ describe("ui-choice — one of several, drawn by hand", () => {
     expect(queryAll(element, "label").map((label) => label.textContent?.trim())).toEqual(["Новости и учёба", "Не показывать"]);
   });
 
-  it("marks the chosen one with a drawn dot", async () => {
+  it("marks the chosen one in bold over an ink rule, never a drawn ring", async () => {
     const element = await render("both");
-    expect(queryAll(element, "label .dot .mark")).toHaveLength(1);
+    expect(queryAll(element, "label.chosen .text .rule")).toHaveLength(1);
+    expect(queryAll(element, "label.chosen").map((label) => label.textContent?.trim())).toEqual(["Новости и учёба"]);
+    expect(queryAll(element, "svg")).toHaveLength(0);
   });
 
   it("announces the new choice", async () => {

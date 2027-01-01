@@ -135,7 +135,7 @@ export class PnaTopicForm extends LitElement {
 
       legend {
         padding: 0 0 var(--pna-gap-sm);
-        font-size: 0.85rem;
+        font-size: 0.8125rem;
         color: var(--pna-text-dim);
       }
 
@@ -153,9 +153,13 @@ export class PnaTopicForm extends LitElement {
         display: flex;
         align-items: center;
         gap: var(--pna-gap-sm);
-        min-height: var(--pna-tap);
+        min-height: 48px;
         cursor: pointer;
         list-style: none;
+      }
+
+      summary .icon {
+        transition: transform var(--pna-dur-2) var(--pna-ease-out);
       }
 
       summary::-webkit-details-marker {
@@ -168,13 +172,16 @@ export class PnaTopicForm extends LitElement {
       }
 
       summary .what {
-        font-weight: 600;
+        font-family: var(--pna-head);
+        font-stretch: var(--pna-head-stretch);
+        font-size: 1.1rem;
+        font-weight: 800;
       }
 
       summary .holds {
         flex: 1;
         min-width: 0;
-        font-size: 0.85rem;
+        font-size: 0.8125rem;
         color: var(--pna-text-dim);
       }
 
@@ -204,19 +211,20 @@ export class PnaTopicForm extends LitElement {
       }
 
       .parent {
-        font-size: 0.85rem;
+        margin: 0;
+        font-size: 0.8125rem;
         color: var(--pna-text-dim);
       }
 
       .error {
         color: var(--pna-danger);
-        font-size: 0.85rem;
+        font-size: 0.8125rem;
       }
 
       .setup-status {
         margin: calc(-1 * var(--pna-gap-sm)) 0 0;
         min-height: 1em;
-        font-size: 0.85rem;
+        font-size: 0.8125rem;
         color: var(--pna-text-dim);
       }
     `,

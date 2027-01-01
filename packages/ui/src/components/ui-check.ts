@@ -1,11 +1,10 @@
 import { css, html, LitElement } from "lit";
 import { emit } from "../events.js";
-import { drawnCss, drawnFrame, nextSeed } from "../sketch/drawn.js";
 import { drawnIcon, iconCss } from "../sketch/icons.js";
 import { baseCss } from "../styles/tokens.js";
 
 /**
- * A checkbox drawn by hand: a pencil box and a tick. The native input stays in
+ * A checkbox: a square box ruled in the control border and an ink tick. The native input stays in
  * place, transparent over the whole row, so focus, keyboard and screen readers
  * get the real control while the eye gets the drawing.
  */
@@ -18,8 +17,6 @@ export class UiCheck extends LitElement {
   declare label: string;
   declare checked: boolean;
 
-  private readonly seed = nextSeed();
-
   constructor() {
     super();
     this.label = "";
@@ -28,7 +25,6 @@ export class UiCheck extends LitElement {
 
   static override styles = [
     baseCss,
-    drawnCss,
     iconCss,
     css`
       :host {
@@ -41,8 +37,19 @@ export class UiCheck extends LitElement {
         align-items: center;
         justify-content: space-between;
         gap: var(--pna-gap);
-        min-height: var(--pna-tap);
+        min-height: 48px;
         cursor: pointer;
+        transition: transform var(--pna-dur-release) var(--pna-ease-out);
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      label:active {
+        transform: translateY(1px);
+        transition-duration: var(--pna-dur-press);
+      }
+
+      .text {
+        overflow-wrap: anywhere;
       }
 
       input {
@@ -56,13 +63,18 @@ export class UiCheck extends LitElement {
       }
 
       .box {
-        position: relative;
         display: grid;
         place-items: center;
         flex: none;
-        width: 26px;
-        height: 26px;
+        width: 24px;
+        height: 24px;
+        border: 1.5px solid var(--pna-border);
+        border-radius: 0;
         color: var(--pna-text);
+      }
+
+      input:checked + .text + .box {
+        border-color: var(--pna-text);
       }
 
       .box .icon {
@@ -87,7 +99,7 @@ export class UiCheck extends LitElement {
       <input type="checkbox" .checked=${this.checked} @change=${(e: Event) => this.change(e)} />
       <span class="text">${this.label}</span>
       <span class="box" aria-hidden="true">
-        ${drawnFrame(this.seed, 200)} ${this.checked ? drawnIcon("tick") : null}
+        ${this.checked ? drawnIcon("tick") : null}
       </span>
     </label>`;
   }

@@ -135,6 +135,29 @@ describe("readFeedItem", () => {
   });
 });
 
+describe("notes, terms, lead and the edition number (NT-3, ED-1)", () => {
+  it("reads them when present and well formed", () => {
+    const read = readFeedItem(item({ note: "Why", terms: [{ term: "a", explanation: "b" }, { term: 1 }, "x"], lead: true }));
+    expect(read).toMatchObject({ note: "Why", terms: [{ term: "a", explanation: "b" }], lead: true });
+  });
+
+  it("leaves them out when absent, empty or malformed", () => {
+    const read = readFeedItem(item({ note: "", terms: "nope", lead: "yes" }));
+    expect(read && "note" in read).toBe(false);
+    expect(read && "terms" in read).toBe(false);
+    expect(read && "lead" in read).toBe(false);
+  });
+
+  it("reads the edition number from the status, only a positive integer", async () => {
+    const { client } = serving({ items: [], status: { nextRunAt: NOW, pending: "none", edition: 48 } });
+    const page = await client.list("t", {});
+    expect(page.ok && page.value.status.edition).toBe(48);
+    const bad = serving({ items: [], status: { nextRunAt: NOW, pending: "none", edition: "48" } });
+    const other = await bad.client.list("t", {});
+    expect(other.ok && "edition" in other.value.status).toBe(false);
+  });
+});
+
 describe("createFeedClient — profile, one item, refresh", () => {
   it("puts the profile and reads the status it answers", async () => {
     const { client, seen } = serving({ status: { nextRunAt: "2027-01-01T10:00:00.000Z", pending: "queued" } });

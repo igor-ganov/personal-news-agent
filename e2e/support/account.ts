@@ -1,5 +1,5 @@
 import { byRole, type App } from "@igor-ganov/e2e-toolkit";
-import { LABELS, SEEDED_TOPICS, topicButton } from "../locators.js";
+import { LABELS, SEEDED_TOPICS, topicButton, HOME_HEADING } from "../locators.js";
 import { SIGN_IN } from "./requests.js";
 
 /** Opens the app with a keystore that creates and answers keys on its own, like a phone's. */
@@ -15,7 +15,7 @@ export const openApp = async (app: App): Promise<void> => {
  */
 export const signUp = async (app: App): Promise<void> => {
   await app.expecting(...SIGN_IN).click(byRole("button", { name: LABELS.newAccount }));
-  await app.expecting(...SIGN_IN).see(byRole("heading", { name: LABELS.homeHeading, exact: true })).visible();
+  await app.expecting(...SIGN_IN).see(HOME_HEADING).visible();
 };
 
 /** From the feed to the topic list, done when the fresh start's topics are on it. */

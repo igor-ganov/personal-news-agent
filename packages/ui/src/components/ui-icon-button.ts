@@ -46,6 +46,10 @@ export class UiIconButton extends LitElement {
         -webkit-tap-highlight-color: transparent;
       }
 
+      .icon {
+        transition: transform var(--pna-dur-release) var(--pna-ease-out);
+      }
+
       button:focus-visible {
         outline: 2px solid var(--pna-text);
         outline-offset: -2px;
@@ -57,8 +61,9 @@ export class UiIconButton extends LitElement {
         cursor: default;
       }
 
-      button:active .icon {
-        transform: translateY(1px);
+      button:active:not(:disabled) .icon {
+        transform: translateY(1px) scale(0.94);
+        transition-duration: var(--pna-dur-press);
       }
     `,
   ];

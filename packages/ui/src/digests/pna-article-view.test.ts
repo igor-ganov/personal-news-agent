@@ -160,3 +160,69 @@ describe("pna-article-view — a year recap", () => {
     expect(query(await view(), "section.timeline")).toBeNull();
   });
 });
+
+describe("pna-article-view — notes, terms and the next article (NT-4, NT-5, ED-12)", () => {
+  const withMargins = async (): Promise<PnaArticleView> => {
+    const element = new PnaArticleView();
+    element.item = item;
+    element.note = "Matters for your deploys";
+    element.terms = [
+      { term: "gist", explanation: "The short version." },
+      { term: "what happened", explanation: "The news." },
+    ];
+    element.next = { href: "#/f/n2", label: "Next in the edition · 2 of 9", title: "Second story" };
+    return mount(element);
+  };
+
+  it("exposes its title as the part the document names for the headline transition (MO-4)", async () => {
+    expect(query(await withMargins(), "h1")?.getAttribute("part")).toBe("vt-headline");
+  });
+
+  it("writes the note in the margin, said as a note", async () => {
+    const element = await withMargins();
+    expect(query(element, ".note")?.textContent).toContain("Matters for your deploys");
+    expect(query(element, ".note .visually-hidden")).not.toBeNull();
+  });
+
+  it("marks the first occurrence of each term as a button that opens its explainer", async () => {
+    const element = await withMargins();
+    const terms = queryAll<HTMLElement>(element, ".term");
+    expect(terms.map((one) => one.textContent)).toEqual(["gist", "What happened"]);
+    expect(terms[0]?.getAttribute("role")).toBe("button");
+    expect(terms[0]?.getAttribute("aria-haspopup")).toBe("dialog");
+    const opened: number[] = [];
+    element.addEventListener("term-open", (e) => opened.push((e as CustomEvent<number>).detail));
+    terms[1]?.click();
+    terms[0]?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+    expect(opened).toEqual([1, 0]);
+  });
+
+  it("shows the open term in the sheet, and none when closed", async () => {
+    const element = await withMargins();
+    element.openTerm = 1;
+    await element.updateComplete;
+    const sheet = query<HTMLElement & { term?: { term: string } }>(element, "pna-term-sheet");
+    expect(sheet?.term?.term).toBe("what happened");
+    element.openTerm = -1;
+    await element.updateComplete;
+    expect(sheet?.term).toBeUndefined();
+  });
+
+  it("ends with the next article of the edition, asking the screen to go there", async () => {
+    const element = await withMargins();
+    const link = query<HTMLAnchorElement>(element, "a.next");
+    expect(link?.getAttribute("href")).toBe("#/f/n2");
+    expect(link?.textContent).toContain("Second story");
+    const asked: string[] = [];
+    element.addEventListener("article-next", (e) => asked.push((e as CustomEvent<string>).detail));
+    link?.click();
+    expect(asked).toEqual(["#/f/n2"]);
+  });
+
+  it("reads as before for an item without any of them", async () => {
+    const element = await view();
+    expect(query(element, ".note")).toBeNull();
+    expect(query(element, ".term")).toBeNull();
+    expect(query(element, "a.next")).toBeNull();
+  });
+});

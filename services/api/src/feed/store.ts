@@ -8,6 +8,7 @@ import {
   type FeedKind,
   type FeedProfile,
   type FeedStatus,
+  type FeedTerm,
   type Instant,
 } from "@pna/core";
 import { randomId } from "../crypto.js";
@@ -41,6 +42,9 @@ interface FeedItemRow {
   sources: string;
   image_url: string | null;
   added_at: string;
+  note: string;
+  terms: string;
+  lead: number;
 }
 
 interface FeedRunRow {
@@ -58,6 +62,22 @@ export interface FeedJobPayload {
 }
 
 const nowInstant = (): Instant => instantOf(Date.now());
+
+/** Stored terms are ours, yet a damaged row reads as none rather than failing the page. */
+const termsOf = (raw: string): FeedTerm[] => {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? parsed.flatMap((one: unknown) =>
+          typeof one === "object" && one !== null && "term" in one && "explanation" in one
+            ? [{ term: String(one.term), explanation: String(one.explanation) }]
+            : [],
+        )
+      : [];
+  } catch {
+    return [];
+  }
+};
 
 const strings = (raw: string): string[] => {
   const parsed: unknown = JSON.parse(raw);
@@ -168,14 +188,16 @@ const insertItem = (env: JobStore, accountId: string, runId: string, now: Instan
   async (item: Omit<FeedItem, "id" | "addedAt">): Promise<void> => {
     await env.DB.prepare(
       `INSERT OR IGNORE INTO feed_items (id, account_id, run_id, kind, topic_id, topic_title, title, url, url_key,
-         source_title, published_at, gist, article, format, concepts, builds_on, sources, image_url, added_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         source_title, published_at, gist, article, format, concepts, builds_on, sources, image_url, added_at,
+         note, terms, lead)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
       .bind(
         randomId(), accountId, runId, item.kind, item.topicId, item.topicTitle, item.title, item.url,
         item.url ? storyKey(item.url) : "", item.sourceTitle, item.publishedAt ?? null, item.gist,
         JSON.stringify(item.article), item.format ?? null, JSON.stringify(item.concepts), JSON.stringify(item.buildsOn),
         JSON.stringify(item.sources), item.imageUrl ?? null, now,
+        item.note ?? "", JSON.stringify(item.terms ?? []), item.lead ? 1 : 0,
       )
       .run();
   };
@@ -197,6 +219,12 @@ export const feedHandler = (env: JobStore, findPoster: PosterFinder): JobHandler
 
     const titles = new Map([...payload.plan.news.map((n) => n.topic), ...payload.plan.learning.map((t) => t.topic)].map((t) => [t.id, t.title]));
     const now = nowInstant();
+    const lead = parsed.data.lead.trim();
+    type Margin = { note: string; terms: readonly FeedTerm[] };
+    const margins = (item: Margin): Pick<FeedItem, "note" | "terms"> => {
+      const terms = item.terms.map((t) => ({ term: t.term.trim(), explanation: t.explanation.trim() }));
+      return { ...(item.note.trim() ? { note: item.note.trim() } : {}), ...(terms.length > 0 ? { terms } : {}) };
+    };
     const poster = async (url: string): Promise<string | undefined> => (url ? (await findPoster(url)) || undefined : undefined);
     const news = await Promise.all(
       parsed.data.news.map(async (item): Promise<Omit<FeedItem, "id" | "addedAt">> => {
@@ -206,6 +234,7 @@ export const feedHandler = (env: JobStore, findPoster: PosterFinder): JobHandler
           kind: "news", topicId: item.topic_id, topicTitle: titles.get(item.topic_id) ?? item.topic_id, title: item.title.trim(),
           url: item.url.trim(), sourceTitle: item.source_title.trim(), gist: item.gist.trim(), article: toArticleBlocks(item.article),
           concepts: [], buildsOn: [], sources: [], ...(publishedAt ? { publishedAt } : {}), ...(imageUrl ? { imageUrl } : {}),
+          ...margins(item), ...(lead !== "" && item.url.trim() === lead ? { lead: true as const } : {}),
         };
       }),
     );
@@ -217,7 +246,7 @@ export const feedHandler = (env: JobStore, findPoster: PosterFinder): JobHandler
           url: item.url.trim(), sourceTitle: item.source_title.trim(), gist: item.gist.trim(), article: toArticleBlocks(item.article),
           format: item.format, concepts: item.concepts.map((c) => c.trim()).filter(Boolean),
           buildsOn: item.builds_on.map((c) => c.trim()).filter(Boolean), sources: item.sources,
-          ...(imageUrl ? { imageUrl } : {}),
+          ...(imageUrl ? { imageUrl } : {}), ...margins(item),
         };
       }),
     );
@@ -245,6 +274,7 @@ export interface FeedQuery {
 
 const itemOf = (row: FeedItemRow): FeedItem => {
   const publishedAt = row.published_at ? instantOf(row.published_at) : undefined;
+  const terms = termsOf(row.terms ?? "[]");
   return {
     id: row.id,
     kind: row.kind === "learning" ? "learning" : "news",
@@ -262,6 +292,9 @@ const itemOf = (row: FeedItemRow): FeedItem => {
     ...(publishedAt ? { publishedAt } : {}),
     ...(row.format === "article" || row.format === "compilation" ? { format: row.format } : {}),
     ...(row.image_url ? { imageUrl: row.image_url } : {}),
+    ...(row.note ? { note: row.note } : {}),
+    ...(terms.length > 0 ? { terms } : {}),
+    ...(row.lead ? { lead: true as const } : {}),
   };
 };
 
@@ -288,8 +321,12 @@ export const feedStatus = async (env: JobStore, accountId: string, everyHours: n
   const last = await lastFinishedRun(env, accountId);
   const live = await findLiveJob(env, accountId, FEED_TASK_KEY);
   const lastRunAt = last?.finished_at ? instantOf(last.finished_at) : undefined;
+  const runs = await env.DB.prepare("SELECT COUNT(*) AS n FROM feed_runs WHERE account_id = ? AND status = 'done'")
+    .bind(accountId)
+    .first<{ n: number }>();
   return {
     ...(lastRunAt ? { lastRunAt } : {}),
+    ...(runs && runs.n > 0 ? { edition: runs.n } : {}),
     nextRunAt: lastRunAt ? addMs(lastRunAt, everyHours * 3_600_000) : nowInstant(),
     pending: live ? (live.status === "running" ? "running" : "queued") : "none",
   };

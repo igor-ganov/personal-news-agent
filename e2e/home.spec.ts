@@ -1,4 +1,4 @@
-import { byCss, byLabel, byRole, byText, ensure, first, test, within, withText } from "@igor-ganov/e2e-toolkit";
+import { byLabel, byRole, byText, first, test, within, withText } from "@igor-ganov/e2e-toolkit";
 import { FEED_COMPILATION, FEED_LEARNING_CARDS, FEED_NEWS_CARDS, LABELS, SEEDED_TOPICS } from "./locators.js";
 import { openApp, signUp } from "./support/account.js";
 import { actAsCoworker } from "./support/coworker.js";
@@ -24,15 +24,10 @@ test("the app opens on one feed the coworker builds: news and learning mixed, fi
   await feed.see(first(FEED_NEWS_CARDS)).visible();
   await app.see(status(new RegExp(`^${LABELS.feedUpdated} `))).visible();
 
-  // One feed: every topic's news, with learning between them, each learning card saying so.
+  // One feed, read as today's edition: every topic's news and the learning items, each once
+  // (the edition itself is e2e/edition.spec.ts; the interleaved list is covered by pna-home-feed's unit tests).
   await app.see(FEED_NEWS_CARDS).count(SEEDED_TOPICS.length);
   await app.see(FEED_LEARNING_CARDS).count(3);
-  await app.see(within(FEED_COMPILATION, byText(new RegExp(`^${LABELS.learningBadge}.*${LABELS.compilationBadge}$`)))).visible();
-  // Two news, then one learning item.
-  const titles = await app.peek.texts(byCss("pna-home-feed a.card .title"));
-  ensure.match(titles[0] ?? "", /^Новость: /, "the first card");
-  ensure.match(titles[1] ?? "", /^Новость: /, "the second card");
-  ensure.match(titles[2] ?? "", /^(Урок|Подборка): /, "the third card");
 
   // A filter is a place: it changes the address and survives a reload.
   await feed.click(kindChip(LABELS.learningKind));
@@ -42,6 +37,8 @@ test("the app opens on one feed the coworker builds: news and learning mixed, fi
   await app.reload();
   await app.expecting(...SIGN_IN, FEED).see(FEED_LEARNING_CARDS).count(3);
   await app.see(kindChip(LABELS.learningKind)).attr("aria-pressed", "true");
+  // Each learning card says it is learning; a compilation says who wrote it.
+  await app.see(within(FEED_COMPILATION, byText(new RegExp(`^${LABELS.learningBadge}.*${LABELS.compilationBadge}$`)))).visible();
 
   // A compilation opens in the reader with its sources and what it teaches; Back returns to the same filter.
   await app.click(FEED_COMPILATION);

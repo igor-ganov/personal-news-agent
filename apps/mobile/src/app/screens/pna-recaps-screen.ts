@@ -3,6 +3,7 @@ import type { RecapList } from "@pna/core";
 import { css, html } from "lit";
 import { ConnectedElement } from "../context.js";
 import { goBack } from "../router.js";
+import { baseCss, pageCss } from "@pna/ui";
 import "@pna/ui";
 
 /** How often an open list looks again while a recap is still being written. */
@@ -44,15 +45,15 @@ export class PnaRecapsScreen extends ConnectedElement {
     this._error = "";
   }
 
-  static override styles = css`
-    :host {
-      display: block;
-    }
-
-    main {
-      padding: var(--pna-gap) var(--pna-gap) calc(var(--pna-gap-lg) * 2);
-    }
-  `;
+  static override styles = [
+    baseCss,
+    pageCss,
+    css`
+      :host {
+        display: block;
+      }
+    `,
+  ];
 
   /** Coming back to the app after a while shows what the coworker wrote meanwhile. */
   private readonly onVisible = (): void => {

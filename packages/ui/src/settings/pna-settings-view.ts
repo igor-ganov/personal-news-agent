@@ -1,6 +1,7 @@
 import type { Settings } from "@pna/core";
 import { css, html, LitElement } from "lit";
 import { emit } from "../events.js";
+import { pageCss, pressCss } from "../styles/page.js";
 import { baseCss } from "../styles/tokens.js";
 import "../components/ui-button.js";
 import "../components/ui-check.js";
@@ -51,6 +52,8 @@ export class PnaSettingsView extends LitElement {
 
   static override styles = [
     baseCss,
+    pageCss,
+    pressCss,
     css`
       :host {
         display: block;
@@ -58,14 +61,6 @@ export class PnaSettingsView extends LitElement {
 
       section {
         margin-bottom: var(--pna-gap-lg);
-      }
-
-      h3 {
-        margin: 0 0 var(--pna-gap-sm);
-        font-size: 0.95rem;
-        font-style: italic;
-        font-weight: 600;
-        color: var(--pna-text-dim);
       }
 
       .chips {
@@ -77,26 +72,37 @@ export class PnaSettingsView extends LitElement {
       .row {
         display: flex;
         align-items: center;
+        flex-wrap: wrap;
         justify-content: space-between;
         gap: var(--pna-gap-sm);
-        min-height: var(--pna-tap);
+        min-height: 48px;
+        border-bottom: 1px solid var(--pna-line);
       }
 
       .key-actions {
         display: flex;
+        flex-wrap: wrap;
         gap: var(--pna-gap-sm);
         margin-top: var(--pna-gap-sm);
       }
 
+      /* Removing the key sits apart, after everything else in its section. */
+      .remove {
+        margin-top: var(--pna-gap);
+        padding-top: var(--pna-gap-sm);
+        border-top: 1px solid var(--pna-line);
+      }
+
       .mask {
         font-family: var(--pna-mono);
-        font-size: 0.85rem;
+        font-size: 0.8125rem;
         color: var(--pna-text-dim);
+        overflow-wrap: anywhere;
       }
 
       .hint {
         margin: 4px 0 var(--pna-gap-sm);
-        font-size: 0.85rem;
+        font-size: 0.8125rem;
         color: var(--pna-text-dim);
       }
 
@@ -118,7 +124,7 @@ export class PnaSettingsView extends LitElement {
     return html`
       <div class="settings">
         <section>
-          <h3>Ключ API</h3>
+          <h3 class="section-head">Ключ API</h3>
           ${this.keyMissing
             ? html`<p class="missing">Ключа нет — материалы пока демонстрационные.</p>`
             : html`<div class="row"><span>Сейчас</span><span class="mask">${this.apiKeyMask}</span></div>`}
@@ -139,17 +145,19 @@ export class PnaSettingsView extends LitElement {
               }}
               >Сохранить</ui-button
             >
-            ${this.keyMissing
-              ? null
-              : html`<ui-button variant="danger" @click=${() => emit(this, "api-key-clear", null)}
-                  >Удалить ключ</ui-button
-                >`}
           </div>
           <p class="hint">Хранится только на этом устройстве, в защищённом слоте.</p>
+          ${this.keyMissing
+            ? null
+            : html`<div class="remove">
+                <ui-button variant="danger" @click=${() => emit(this, "api-key-clear", null)}
+                  >Удалить ключ</ui-button
+                >
+              </div>`}
         </section>
 
         <section>
-          <h3>Модель</h3>
+          <h3 class="section-head">Модель</h3>
           <div class="chips">
             ${MODEL_CHOICES.map(
               (choice) => html`
@@ -165,7 +173,7 @@ export class PnaSettingsView extends LitElement {
         </section>
 
         <section>
-          <h3>Источники</h3>
+          <h3 class="section-head">Источники</h3>
           <ui-check
             label="Пополнять список автоматически"
             .checked=${settings.autoRefreshSources}
