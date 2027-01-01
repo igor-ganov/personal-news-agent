@@ -9,8 +9,8 @@ importers:
   .:
     devDependencies:
       '@igor-ganov/e2e-toolkit':
-        specifier: git+https://github.com/igor-ganov/e2e-toolkit.git#70fb24827fca73ae26ff62bbd819720251fb7470
-        version: git+https://github.com/igor-ganov/e2e-toolkit.git#70fb24827fca73ae26ff62bbd819720251fb7470(@playwright/test@1.64.1)
+        specifier: 0.4.1
+        version: 0.4.1(@playwright/test@1.64.1)
       '@playwright/test':
         specifier: ^1.64.1
         version: 1.64.1
@@ -909,9 +909,8 @@ packages:
   '@iconify/utils@3.1.4':
     resolution: {integrity: sha512-b1S7B1k9ohZ+iNTi2ATxbRYG9fTrJmUT0rc46bvVnNxqNRGW7dyo/vRREwyniI5IRN2RSJHDcm+s3BjWrSAjHw==}
 
-  '@igor-ganov/e2e-toolkit@git+https://github.com/igor-ganov/e2e-toolkit.git#70fb24827fca73ae26ff62bbd819720251fb7470':
-    resolution: {commit: 70fb24827fca73ae26ff62bbd819720251fb7470, repo: https://github.com/igor-ganov/e2e-toolkit.git, type: git}
-    version: 0.4.1
+  '@igor-ganov/e2e-toolkit@0.4.1':
+    resolution: {integrity: sha512-9l6btmdnqQ3dhi5P5+CBFpDXwxVRm4+FrIcsj4FPBiO7PSR4ogmHweoL0LmE8Z4HIg7I0M1EnbS78MaIrG7QPQ==, tarball: https://npm.pkg.github.com/download/@igor-ganov/e2e-toolkit/0.4.1/823c49fff6aa75ae800ceae76bfc14a3d3702187}
     peerDependencies:
       '@playwright/test': '>=1.50'
 
@@ -3710,7 +3709,7 @@ snapshots:
       '@iconify/types': 2.0.0
       import-meta-resolve: 4.2.0
 
-  '@igor-ganov/e2e-toolkit@git+https://github.com/igor-ganov/e2e-toolkit.git#70fb24827fca73ae26ff62bbd819720251fb7470(@playwright/test@1.64.1)':
+  '@igor-ganov/e2e-toolkit@0.4.1(@playwright/test@1.64.1)':
     dependencies:
       '@playwright/test': 1.64.1
       axe-core: 4.14.1

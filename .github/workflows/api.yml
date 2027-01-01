@@ -15,6 +15,11 @@ on:
       - ".github/workflows/api.yml"
   workflow_dispatch:
 
+# @igor-ganov/e2e-toolkit comes from GitHub Packages.
+permissions:
+  contents: read
+  packages: read
+
 concurrency:
   group: api-${{ github.ref }}
   cancel-in-progress: true
@@ -30,6 +35,8 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+        env:
+          GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - run: pnpm --filter @pna/api typecheck
       - name: Тесты API
         run: pnpm vitest run --project api
@@ -50,6 +57,8 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+        env:
+          GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       # Условие уровня job не видит секретов, поэтому наличие доступа
       # выясняется шагом. Без токена прогон не падает: код проверен, а

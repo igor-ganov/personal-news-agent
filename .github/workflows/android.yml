@@ -19,6 +19,8 @@ on:
 
 permissions:
   contents: write
+  # @igor-ganov/e2e-toolkit comes from GitHub Packages.
+  packages: read
 
 concurrency:
   group: android-${{ github.ref }}
@@ -69,6 +71,8 @@ jobs:
           restore-keys: android-cargo-
 
       - run: pnpm install --frozen-lockfile
+        env:
+          GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       # В релиз не должно уехать то, что не проходит проверки.
       - run: pnpm typecheck
