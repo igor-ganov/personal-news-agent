@@ -33,9 +33,28 @@ export const LABELS = {
   gatherNews: "Собрать новости",
   gathering: "Собираю",
   twoNews: "2 новости",
-  openFeed: "Открыть ленту",
+  openFeed: "Открыть новости",
   gatherFeed: "Собрать ленту",
-  feedHeading: "Общая лента",
+  feedHeading: "Новости по темам",
+  homeHeading: "Лента",
+  topicsLink: "Темы",
+  refresh: "Обновить",
+  allKinds: "Все",
+  learningKind: "Учёба",
+  newsKind: "Новости",
+  filters: "Фильтры",
+  topicFilter: "Тема",
+  sinceFilter: "С даты",
+  resetTopicAndDate: "Сбросить тему и дату",
+  feedOrdered: "Заказано — коворкер заберёт в течение часа",
+  feedNeverBuilt: "Лента ещё не собиралась — первая сборка",
+  feedUpdated: "Обновлено",
+  learningBadge: "Учёба · ",
+  compilationBadge: "Подборка ИИ",
+  compilationSources: "Источники подборки",
+  teaches: "Чему учит",
+  feedRole: "В ленте",
+  onlyLearning: "Только учёба",
   sinceField: "Новости с",
   sinceManual: "Задано вручную",
   goalField: "Чего хотите добиться",
@@ -46,7 +65,7 @@ export const LABELS = {
   tuning: "Тонкая настройка",
   paceDetails: "Настроить",
   create: "Создать",
-  queued: "В очереди на сервере — начнётся в течение минуты",
+  queued: "Ждёт коворкера — он заходит раз в час",
   back: "Назад",
   mockItem: "Обновление по",
   mockHeading: "Что изменилось",
@@ -86,6 +105,11 @@ export const topicButton = (title: string): Target => byRole("button", { name: n
 /** An idea in a named list of ideas, by the title its button starts with. */
 export const ideaButton = (list: string, title: string): Target =>
   within(byRole("list", { name: list }), byRole("button", { name: new RegExp(`^${title}`) }));
+
+/** What the spec's coworker writes into the feed (e2e/support/coworker.ts), as the cards are named. */
+export const FEED_NEWS_CARDS: Target = byRole("link", { name: /^Новость: / });
+export const FEED_LEARNING_CARDS: Target = byRole("link", { name: /^(Урок|Подборка): / });
+export const FEED_COMPILATION: Target = byRole("link", { name: /^Подборка: / });
 
 /** A news card: a link named after the mock generator's item. */
 export const NEWS_CARDS: Target = byRole("link", { name: new RegExp(LABELS.mockItem) });

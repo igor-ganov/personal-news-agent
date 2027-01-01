@@ -11,7 +11,7 @@ describe("progressSteps — what a running generation is doing, in words", () =>
 
   it("explains the wait for the server's queue", () => {
     expect(progressSteps("lesson", QUEUED_PROGRESS)).toEqual([
-      "В очереди на сервере — начнётся в течение минуты",
+      "Ждёт коворкера — он заходит раз в час",
     ]);
   });
 

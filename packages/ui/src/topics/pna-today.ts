@@ -64,9 +64,9 @@ export class PnaToday extends LitElement {
   override render() {
     return html`
       <section aria-labelledby="today">
-        <h2 id="today">Общая лента</h2>
+        <h2 id="today">Новости по темам</h2>
         <ui-button variant="primary" ?busy=${this.running > 0} @click=${() => emit(this, "feed-open", null)}
-          >${this.running > 0 ? `Собираю по ${byTopics(this.running)}` : "Открыть ленту"}</ui-button
+          >${this.running > 0 ? `Собираю по ${byTopics(this.running)}` : "Открыть новости"}</ui-button
         >
         <p>
           ${this.running > 0

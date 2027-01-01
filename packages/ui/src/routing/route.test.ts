@@ -1,12 +1,18 @@
 import type { DigestId, LessonId, ProgramId, TopicId } from "@pna/core";
 import { describe, expect, it } from "vitest";
-import { HOME, parseRoute, routeHref, sameRoute } from "./route.js";
+import { HOME, parseRoute, routeHref, sameRoute, TOPICS } from "./route.js";
 
 describe("parseRoute", () => {
-  it("maps the empty hash to the topic list", () => {
+  it("maps the empty hash to the feed with no filters", () => {
+    expect(HOME).toEqual({ name: "feed", kind: "all" });
     expect(parseRoute("")).toEqual(HOME);
     expect(parseRoute("#")).toEqual(HOME);
     expect(parseRoute("#/")).toEqual(HOME);
+  });
+
+  it("keeps the topic list at its own address", () => {
+    expect(parseRoute("#/topics")).toEqual(TOPICS);
+    expect(routeHref(TOPICS)).toBe("#/topics");
   });
 
   it("parses a topic with its tab", () => {
@@ -32,7 +38,7 @@ describe("parseRoute", () => {
     expect(parseRoute("#/t/topic%2F1")).toMatchObject({ topicId: "topic/1" });
   });
 
-  it("falls back home for anything unrecognised", () => {
+  it("falls back to the feed for anything unrecognised", () => {
     expect(parseRoute("#/nope")).toEqual(HOME);
     expect(parseRoute("#/t/")).toEqual(HOME);
     expect(parseRoute("#/p")).toEqual(HOME);
@@ -43,6 +49,7 @@ describe("routeHref", () => {
   it("round-trips every route", () => {
     const routes = [
       HOME,
+      TOPICS,
       { name: "topic", topicId: "topic_1" as TopicId, tab: "sources" } as const,
       { name: "program", programId: "program_1" as ProgramId } as const,
       { name: "lesson", lessonId: "lesson_1" as LessonId } as const,
@@ -60,7 +67,8 @@ describe("routeHref", () => {
 
 describe("sameRoute", () => {
   it("compares by destination, not by identity", () => {
-    expect(sameRoute(HOME, { name: "topics" })).toBe(true);
+    expect(sameRoute(HOME, { name: "feed", kind: "all" })).toBe(true);
+    expect(sameRoute(TOPICS, { name: "topics" })).toBe(true);
     expect(
       sameRoute(
         { name: "topic", topicId: "t" as TopicId, tab: "news" },
@@ -132,9 +140,14 @@ describe("everything a screen shows lives in the path", () => {
 
   it("keeps the folded branches of the topic tree", () => {
     const route = { name: "topics", closed: ["a/1" as TopicId, "b,c" as TopicId] } as const;
-    expect(routeHref(route)).toBe("#/?closed=a%2F1,b%2Cc");
+    expect(routeHref(route)).toBe("#/topics?closed=a%2F1,b%2Cc");
     expect(parseRoute(routeHref(route))).toEqual(route);
-    expect(routeHref({ name: "topics", closed: [] })).toBe("#/");
+    expect(routeHref({ name: "topics", closed: [] })).toBe("#/topics");
+    expect(parseRoute("#/topics?closed=")).toEqual(TOPICS);
+  });
+
+  it("still opens the folded tree from when the topic list was the home", () => {
+    expect(parseRoute("#/?closed=a%2F1")).toEqual({ name: "topics", closed: ["a/1"] });
     expect(parseRoute("#/?closed=")).toEqual(HOME);
   });
 
@@ -148,12 +161,45 @@ describe("everything a screen shows lives in the path", () => {
   });
 });
 
-describe("the feed", () => {
+describe("the merged news of every topic", () => {
   it("has its own place, with the gathering being read", () => {
-    expect(routeHref({ name: "feed" })).toBe("#/feed");
-    expect(parseRoute("#/feed")).toEqual({ name: "feed" });
-    const route = { name: "feed", batch: "feed 1" } as const;
-    expect(routeHref(route)).toBe("#/feed/feed%201");
+    expect(routeHref({ name: "news" })).toBe("#/news");
+    expect(parseRoute("#/news")).toEqual({ name: "news" });
+    const route = { name: "news", batch: "feed 1" } as const;
+    expect(routeHref(route)).toBe("#/news/feed%201");
     expect(parseRoute(routeHref(route))).toEqual(route);
+  });
+
+  it("still opens links from when it lived at #/feed", () => {
+    expect(parseRoute("#/feed")).toEqual({ name: "news" });
+    expect(parseRoute("#/feed/feed%201")).toEqual({ name: "news", batch: "feed 1" });
+  });
+});
+
+describe("the feed", () => {
+  const t = "topic/1" as TopicId;
+
+  it("puts every filter in the path, and the unfiltered feed at the root", () => {
+    expect(routeHref({ name: "feed", kind: "all" })).toBe("#/");
+    const route = { name: "feed", kind: "learning", topic: t, since: "2026-12-28" } as const;
+    expect(routeHref(route)).toBe("#/feed/learning/topic%2F1/2026-12-28");
+    expect(parseRoute(routeHref(route))).toEqual(route);
+    expect(routeHref({ name: "feed", kind: "news" })).toBe("#/feed/news/all/all");
+    expect(parseRoute("#/feed/news/all/all")).toEqual({ name: "feed", kind: "news" });
+    expect(routeHref({ name: "feed", kind: "all", since: "2026-12-01" })).toBe("#/feed/all/all/2026-12-01");
+  });
+
+  it("ignores a filter it cannot read, and keeps the rest", () => {
+    expect(parseRoute("#/feed/rumours/all/all")).toEqual({ name: "feed", kind: "all" });
+    expect(parseRoute("#/feed/news/all/yesterday")).toEqual({ name: "feed", kind: "news" });
+    expect(parseRoute("#/feed/news/all/2026-13-45")).toEqual({ name: "feed", kind: "news" });
+    expect(parseRoute("#/feed/all/t1")).toEqual({ name: "feed", kind: "all", topic: "t1" });
+  });
+
+  it("opens one item of the feed by its id", () => {
+    const route = { name: "feed-item", itemId: "a b" } as const;
+    expect(routeHref(route)).toBe("#/f/a%20b");
+    expect(parseRoute(routeHref(route))).toEqual(route);
+    expect(parseRoute("#/f")).toEqual(HOME);
   });
 });

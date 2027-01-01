@@ -30,7 +30,7 @@ export class PnaArticleScreen extends ConnectedElement {
     // Back returns to the feed the article was opened from, a topic's or the common one;
     // opened cold, it lands on the topic's news.
     const back = (): void =>
-      goBack(open ? routeHref({ name: "topic", topicId: open.digest.topicId, tab: "news" }) : "#/");
+      goBack(open ? routeHref({ name: "topic", topicId: open.digest.topicId, tab: "news" }) : routeHref({ name: "topics" }));
 
     return html`
       <pna-app-bar heading=${open?.item.sourceTitle || "Статья"} canGoBack @go-back=${back}></pna-app-bar>

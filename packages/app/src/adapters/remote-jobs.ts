@@ -1,10 +1,10 @@
-import type { AuthError, JobsClient, RemoteJob } from "@pna/auth";
-import { err, ok, readSetup, readSuggestions, type Result } from "@pna/core";
-import { appError, type AppError } from "../errors.js";
+import type { JobsClient, RemoteJob } from "@pna/auth";
+import { err, ok, readSetup, readSuggestions } from "@pna/core";
+import { appError } from "../errors.js";
 import type { JobView, JobsGateway } from "../ports/jobs.js";
+import { withToken as tokenCall, type TokenSource } from "./with-token.js";
 
-/** One vocabulary for failures: the UI never sees an auth-shaped error. */
-const toAppError = (error: AuthError): AppError => appError(error.kind, error.message);
+export type { TokenSource } from "./with-token.js";
 
 const toView = (job: RemoteJob): JobView => ({
   id: job.id,
@@ -18,13 +18,6 @@ const toView = (job: RemoteJob): JobView => ({
   ...(job.createdAt ? { createdAt: job.createdAt } : {}),
 });
 
-/** Where the token comes from — the account service holds the live session. */
-export interface TokenSource {
-  current(): { readonly token: string } | null;
-}
-
-const NO_SESSION: AppError = appError("unauthorized", "Нужно войти в аккаунт");
-
 /**
  * The jobs port over the account API.
  *
@@ -32,15 +25,7 @@ const NO_SESSION: AppError = appError("unauthorized", "Нужно войти в 
  * during a session must not leave the gateway using a dead one.
  */
 export const createRemoteJobs = (client: JobsClient, sessions: TokenSource): JobsGateway => {
-  const withToken = async <T>(
-    call: (token: string) => Promise<Result<T, AuthError>>,
-  ): Promise<Result<T, AppError>> => {
-    const session = sessions.current();
-    if (!session) return err(NO_SESSION);
-
-    const result = await call(session.token);
-    return result.ok ? ok(result.value) : err(toAppError(result.error));
-  };
+  const withToken = tokenCall(sessions);
 
   return {
     async list() {

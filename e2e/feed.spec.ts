@@ -18,7 +18,7 @@ test("the common feed gathers every topic since a moment and merges them into on
   await startAccount(app);
 
   await app.click(byRole("button", { name: LABELS.openFeed }));
-  await app.url(/#\/feed$/);
+  await app.url(/#\/news$/);
   await app.see(byRole("heading", { name: LABELS.feedHeading })).visible();
 
   // The moment is filled in by itself, and can be moved by hand for this one request.
@@ -46,7 +46,7 @@ test("the common feed gathers every topic since a moment and merges them into on
   await app.click(first(NEWS_CARDS));
   await app.url(/#\/a\//);
   await app.click(byRole("button", { name: LABELS.back }));
-  await app.url(/#\/feed$/);
+  await app.url(/#\/news$/);
 
   // Each topic says what its last gathering holds.
   await app.click(byRole("button", { name: LABELS.back }));

@@ -3,13 +3,13 @@ import { buildTree, compileFeed, feedBatches, latestNews, type LatestNews, type 
 import { routeHref, type TopicFormValue } from "@pna/ui";
 import { css, html, type PropertyValues } from "lit";
 import { ConnectedElement } from "../context.js";
-import { close, navigate, replace } from "../router.js";
+import { close, goBack, navigate, replace } from "../router.js";
 import { NO_SETUP, setupAsker, type SetupView } from "../setup-view.js";
 import "@pna/ui";
 
 /**
- * The root screen: every topic the user follows, and the way to add one.
- * The open form (`#/new`) and the folded branches (`#/?closed=`) come from the
+ * Every topic the user follows, and the way to add one (`#/topics`, one tap
+ * from the feed). The open form (`#/new`) and the folded branches (`?closed=`) come from the
  * address, so a reload or Back keeps them.
  */
 export class PnaTopicsScreen extends ConnectedElement {
@@ -55,6 +55,7 @@ export class PnaTopicsScreen extends ConnectedElement {
       level: value.level,
       excludes: value.excludes,
       focusAreas: value.focusAreas,
+      feed: value.feed,
     });
 
     if (!result.ok) {
@@ -99,8 +100,8 @@ export class PnaTopicsScreen extends ConnectedElement {
     return html`
       <pna-app-bar
         heading=${this.creating ? "Новая тема" : "Мои темы"}
-        ?canGoBack=${this.creating}
-        @go-back=${this.closeForm}
+        canGoBack
+        @go-back=${this.creating ? this.closeForm : () => goBack(routeHref({ name: "feed", kind: "all" }))}
       >
         ${this.creating
           ? null
@@ -130,7 +131,7 @@ export class PnaTopicsScreen extends ConnectedElement {
                     .items=${lastFeed ? compileFeed(lastFeed.digests, {}).length : 0}
                     .gatheredAt=${lastFeed?.window.to ?? ""}
                     .running=${this.gathering()}
-                    @feed-open=${() => navigate(routeHref({ name: "feed" }))}
+                    @feed-open=${() => navigate(routeHref({ name: "news" }))}
                   ></pna-today>`
                 : null}
               <pna-topic-tree

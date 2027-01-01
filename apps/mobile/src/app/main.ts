@@ -14,7 +14,13 @@ import {
   type AppContext,
   type AuthWiring,
 } from "@pna/app";
-import { createAuthClient, createJobsClient, createSessionStore, createTransport } from "@pna/auth";
+import {
+  createAuthClient,
+  createFeedClient,
+  createJobsClient,
+  createSessionStore,
+  createTransport,
+} from "@pna/auth";
 import { createSecretStore } from "@pna/storage";
 import "@fontsource-variable/literata";
 import "@fontsource/caveat/600.css";
@@ -165,6 +171,7 @@ const authWiring = (kv: ReturnType<typeof platformStore>): AuthWiring | null => 
     client: createAuthClient({ transport, passkeys: passkeyAgent() }),
     sessions: createSessionStore(kv),
     jobs: createJobsClient(transport),
+    feed: createFeedClient(transport),
   };
 };
 

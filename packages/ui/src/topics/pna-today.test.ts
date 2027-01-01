@@ -13,7 +13,7 @@ afterEach(unmountAll);
 describe("pna-today — the common feed at the top of the topic list", () => {
   it("opens the common feed in one tap", async () => {
     const element = await render();
-    expect(text(element)).toContain("Общая лента");
+    expect(text(element)).toContain("Новости по темам");
     const events = capture(element, "feed-open");
     await click(element, query(element, "ui-button"));
     expect(events).toHaveLength(1);

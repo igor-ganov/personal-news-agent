@@ -20,9 +20,9 @@ test("what is open on a screen is in its address, so a reload or Back keeps it",
   await app.click(byRole("button", { name: LABELS.back }));
   await app.see(byRole("heading", { name: LABELS.myTopics })).visible();
 
-  // The common feed is a place of its own.
+  // The merged news of every topic is a place of its own.
   await app.click(byRole("button", { name: LABELS.openFeed }));
-  await app.url(/#\/feed$/);
+  await app.url(/#\/news$/);
   await reload(app, byRole("heading", { name: LABELS.feedHeading }));
   await app.click(byRole("button", { name: LABELS.back }));
 

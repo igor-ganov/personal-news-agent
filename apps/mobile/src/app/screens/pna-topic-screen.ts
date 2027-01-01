@@ -480,6 +480,7 @@ export class PnaTopicScreen extends ConnectedElement {
                 brief: e.detail.brief,
                 level: e.detail.level,
                 excludes: e.detail.excludes,
+                feed: e.detail.feed,
               });
               if (!result.ok) {
                 this._formError = result.error.message;
@@ -528,7 +529,7 @@ export class PnaTopicScreen extends ConnectedElement {
                   variant="danger"
                   @click=${() => {
                     deleteTopic(this.ctx, this.topicId);
-                    navigate("#/");
+                    navigate(routeHref({ name: "topics" }));
                   }}
                   >Да, удалить</ui-button
                 >

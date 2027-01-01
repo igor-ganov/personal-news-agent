@@ -1,4 +1,4 @@
-import { css, html, LitElement } from "lit";
+import { css, html, LitElement, nothing } from "lit";
 import { drawnCss, drawnFrame, drawnUnder, nextSeed } from "../sketch/drawn.js";
 import { baseCss } from "../styles/tokens.js";
 
@@ -24,17 +24,32 @@ export class UiButton extends LitElement {
     size: { type: String },
     disabled: { type: Boolean, reflect: true },
     busy: { type: Boolean },
+    unavailable: { type: Boolean, reflect: true },
   };
 
   declare variant: Variant;
   declare size: "md" | "sm";
   declare disabled: boolean;
   declare busy: boolean;
+  /**
+   * Cannot be pressed right now, yet stays focusable: pressing it is what made
+   * it unavailable, and a `disabled` button would drop the focus on the floor.
+   */
+  declare unavailable: boolean;
 
   private readonly seed = nextSeed();
 
   constructor() {
     super();
+    this.unavailable = false;
+    // Capture on the host runs before any listener the page put on it, so the press never reaches them.
+    this.addEventListener(
+      "click",
+      (event) => {
+        if (this.unavailable) event.stopImmediatePropagation();
+      },
+      { capture: true },
+    );
     this.variant = "secondary";
     this.size = "md";
     this.disabled = false;
@@ -86,7 +101,8 @@ export class UiButton extends LitElement {
         border-radius: var(--pna-radius-sm);
       }
 
-      button:disabled {
+      button:disabled,
+      button[aria-disabled="true"] {
         opacity: 0.5;
         cursor: default;
       }
@@ -156,6 +172,7 @@ export class UiButton extends LitElement {
       <button
         class="${this.variant} ${this.size}"
         ?disabled=${this.disabled || this.busy}
+        aria-disabled=${this.unavailable ? "true" : nothing}
         part="button"
       >
         ${this.busy ? html`<span class="spinner" aria-hidden="true"></span>` : null}

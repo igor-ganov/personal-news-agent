@@ -7,7 +7,13 @@ import {
   type IdFactory,
 } from "@pna/core";
 import type { ContentProvider } from "@pna/agent";
-import { createKnownKeysStore, type AuthClient, type JobsClient, type SessionStore } from "@pna/auth";
+import {
+  createKnownKeysStore,
+  type AuthClient,
+  type FeedClient,
+  type JobsClient,
+  type SessionStore,
+} from "@pna/auth";
 import {
   createOwnedRepository,
   createStateRepository,
@@ -19,7 +25,9 @@ import {
   type StateRepository,
 } from "@pna/storage";
 import { createSecretStore } from "@pna/storage";
+import { createRemoteFeed } from "./adapters/remote-feed.js";
 import { createRemoteJobs } from "./adapters/remote-jobs.js";
+import type { FeedGateway } from "./ports/feed.js";
 import type { JobsGateway } from "./ports/jobs.js";
 import { createStore, type Store } from "./store.js";
 import { createTaskTracker, type TaskTracker } from "./tasks.js";
@@ -43,6 +51,8 @@ export interface AppDeps {
    * with no server, and the fallback when nobody is signed in.
    */
   readonly jobs: JobsGateway | null;
+  /** The feed the server builds; absent without an account API. */
+  readonly feed?: FeedGateway;
 }
 
 export interface AppContext {
@@ -58,6 +68,8 @@ export interface AuthWiring {
    * it just runs generation on the device, as it did before there was a server.
    */
   readonly jobs?: JobsClient;
+  /** The feed half of the same API. */
+  readonly feed?: FeedClient;
 }
 
 export interface BootstrapOptions {
@@ -130,6 +142,8 @@ export const bootstrap = async (options: BootstrapOptions): Promise<Bootstrapped
   const jobs =
     account && options.auth?.jobs ? createRemoteJobs(options.auth.jobs, account) : null;
 
+  const feed = account && options.auth?.feed ? createRemoteFeed(options.auth.feed, account) : undefined;
+
   const context: AppContext = {
     store,
     deps: {
@@ -141,6 +155,7 @@ export const bootstrap = async (options: BootstrapOptions): Promise<Bootstrapped
       tasks: options.tasks ?? createTaskTracker((options.clock ?? systemClock).now),
       account,
       jobs,
+      ...(feed ? { feed } : {}),
     },
   };
 

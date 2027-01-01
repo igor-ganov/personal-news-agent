@@ -1,4 +1,13 @@
-import { DIGEST_PERIODS, type DigestId, type DigestPeriod, type LessonId, type ProgramId, type TopicId } from "@pna/core";
+import {
+  DIGEST_PERIODS,
+  FEED_KINDS,
+  type DigestId,
+  type DigestPeriod,
+  type FeedKind,
+  type LessonId,
+  type ProgramId,
+  type TopicId,
+} from "@pna/core";
 
 export const TOPIC_TABS = ["news", "skills", "sources", "about"] as const;
 export type TopicTab = (typeof TOPIC_TABS)[number];
@@ -23,13 +32,29 @@ export interface TopicRoute {
   readonly action?: TopicAction;
 }
 
+/** Which kind of feed items to show; "all" mixes them. */
+export type FeedKindFilter = "all" | FeedKind;
+
+/** The home feed and every filter on it (FD-6). */
+export interface FeedRoute {
+  readonly name: "feed";
+  readonly kind: FeedKindFilter;
+  /** A root topic; absent means every topic. */
+  readonly topic?: TopicId;
+  /** The first day shown, `YYYY-MM-DD` in the device's zone; absent means from the start. */
+  readonly since?: string;
+}
+
 /** Every screen the app can be on, as a value — including what is open on it. */
 export type Route =
+  | FeedRoute
+  /** One item of the feed, read in full. */
+  | { readonly name: "feed-item"; readonly itemId: string }
   /** The topic list; `closed` names the branches folded in its tree. */
   | { readonly name: "topics"; readonly closed?: readonly TopicId[] }
   | { readonly name: "new-topic" }
-  /** Every topic's news in one feed; `batch` names an older gathering being read. */
-  | { readonly name: "feed"; readonly batch?: string }
+  /** Every topic's own news merged; `batch` names an older gathering being read. */
+  | { readonly name: "news"; readonly batch?: string }
   | TopicRoute
   | { readonly name: "program"; readonly programId: ProgramId }
   | { readonly name: "lesson"; readonly lessonId: LessonId; readonly quiz?: true }
@@ -38,11 +63,57 @@ export type Route =
   | { readonly name: "settings" }
   | { readonly name: "account" };
 
-export const HOME: Route = { name: "topics" };
+export const HOME: Route = { name: "feed", kind: "all" };
+
+export const TOPICS: Route = { name: "topics" };
+
+/** The placeholder of a feed filter that is not set. */
+const ANY = "all";
 
 const isTab = (value: string): value is TopicTab => (TOPIC_TABS as readonly string[]).includes(value);
 
 const isPeriod = (value: string): value is DigestPeriod => (DIGEST_PERIODS as readonly string[]).includes(value);
+
+const kindOf = (value: string): FeedKindFilter => FEED_KINDS.find((kind) => kind === value) ?? "all";
+
+/** A real calendar date written `YYYY-MM-DD`, or nothing. */
+const dayOf = (value: string): string | undefined => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value) ? value : undefined;
+};
+
+/** `#/feed/<kind>/<topic>/<since>`, each `all` when not set. */
+const feedRoute = ([kind = ANY, topic = ANY, since = ANY]: readonly string[]): FeedRoute => {
+  const day = dayOf(since);
+  return {
+    name: "feed",
+    kind: kindOf(kind),
+    // A brand from the address: the id is checked against the topics where it is used.
+    ...(topic && topic !== ANY ? { topic: decodeURIComponent(topic) as TopicId } : {}),
+    ...(day ? { since: day } : {}),
+  };
+};
+
+/** `#/feed` and `#/feed/<batch>` were the merged news before the feed took the home. */
+const feedOrLegacyNews = (segments: readonly string[]): Route => {
+  const [batch] = segments;
+  if (segments.length >= 2) return feedRoute(segments);
+  return batch ? { name: "news", batch: decodeURIComponent(batch) } : { name: "news" };
+};
+
+/** The folded branches of the topic tree, from `?closed=`. */
+const closedOf = (query: string): readonly TopicId[] =>
+  // Read raw: each id is escaped on its own, so a comma inside one stays escaped.
+  (query.split("&").find((pair) => pair.startsWith("closed="))?.slice("closed=".length) ?? "")
+    .split(",")
+    .filter((part) => part.length > 0)
+    .map((part) => decodeURIComponent(part) as TopicId);
+
+const topicsRoute = (query: string): Route => {
+  const closed = closedOf(query);
+  return closed.length > 0 ? { name: "topics", closed } : TOPICS;
+};
 
 const actionOf = (tab: TopicTab, value: string): TopicAction | undefined =>
   TAB_ACTIONS[tab].find((action) => action === value);
@@ -61,8 +132,8 @@ const topicRoute = (topicId: TopicId, tab: TopicTab, rest: readonly string[]): T
 
 /**
  * Parses a location hash into a route. Anything unrecognised falls back to the
- * topic list rather than rendering an error screen — a bad link should not
- * strand the user. Links from before the tab moved into the path (`?tab=`)
+ * feed rather than rendering an error screen — a bad link should not strand
+ * the user. Links from before the tab moved into the path (`?tab=`)
  * still open the tab they named.
  */
 export const parseRoute = (hash: string): Route => {
@@ -72,19 +143,19 @@ export const parseRoute = (hash: string): Route => {
   const [head, id, ...rest] = segments;
 
   switch (head) {
-    case undefined: {
-      // Read raw: each id is escaped on its own, so a comma inside one stays escaped.
-      const raw = query.split("&").find((pair) => pair.startsWith("closed="))?.slice("closed=".length) ?? "";
-      const closed = raw
-        .split(",")
-        .filter((part) => part.length > 0)
-        .map((part) => decodeURIComponent(part) as TopicId);
-      return closed.length > 0 ? { name: "topics", closed } : HOME;
-    }
+    case undefined:
+      // Links from when the topic list was the home still open it with its folded branches.
+      return closedOf(query).length > 0 ? topicsRoute(query) : HOME;
+    case "topics":
+      return topicsRoute(query);
     case "new":
       return { name: "new-topic" };
     case "feed":
-      return id ? { name: "feed", batch: decodeURIComponent(id) } : { name: "feed" };
+      return feedOrLegacyNews(segments.slice(1));
+    case "f":
+      return id ? { name: "feed-item", itemId: decodeURIComponent(id) } : HOME;
+    case "news":
+      return id ? { name: "news", batch: decodeURIComponent(id) } : { name: "news" };
     case "t": {
       if (!id) return HOME;
       const [tabSegment = "", ...tail] = rest;
@@ -122,16 +193,25 @@ const topicHref = (route: TopicRoute): string => {
   return [base, ...tail.filter((part): part is string => Boolean(part))].join("/");
 };
 
+const feedHref = (route: FeedRoute): string =>
+  route.kind === "all" && !route.topic && !route.since
+    ? "#/"
+    : `#/feed/${route.kind}/${route.topic ? encodeURIComponent(route.topic) : ANY}/${route.since ?? ANY}`;
+
 export const routeHref = (route: Route): string => {
   switch (route.name) {
+    case "feed":
+      return feedHref(route);
+    case "feed-item":
+      return `#/f/${encodeURIComponent(route.itemId)}`;
     case "topics":
       return route.closed && route.closed.length > 0
-        ? `#/?closed=${route.closed.map(encodeURIComponent).join(",")}`
-        : "#/";
+        ? `#/topics?closed=${route.closed.map(encodeURIComponent).join(",")}`
+        : "#/topics";
     case "new-topic":
       return "#/new";
-    case "feed":
-      return route.batch ? `#/feed/${encodeURIComponent(route.batch)}` : "#/feed";
+    case "news":
+      return route.batch ? `#/news/${encodeURIComponent(route.batch)}` : "#/news";
     case "topic":
       return topicHref(route);
     case "program":

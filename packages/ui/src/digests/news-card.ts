@@ -11,20 +11,67 @@ export const kicker = (item: DigestItem, topic = ""): string => {
     .join(" · ");
 };
 
+/** What a card shows, whatever it was made from. */
+export interface CardView {
+  readonly title: string;
+  readonly gist: string;
+  readonly kicker: string;
+  readonly imageUrl: string;
+  readonly sourceTitle: string;
+  /** A line above the kicker saying what kind of item this is, e.g. «Учёба · Психология». */
+  readonly kind?: string;
+}
+
+let cards = 0;
+
 /**
- * One news card linking to its article. The lead card carries a wide poster;
- * the rest are compact rows with a thumbnail, so the eye has somewhere to start.
- * A card holds only the gist; the whole story opens on tap.
+ * A wide empty frame on top of the lead card says nothing, so the lead shows a
+ * poster only when there is a picture; a thumbnail keeps its fixed box either
+ * way (no layout shift), hatched without a name too long for 88 px.
  */
-export const newsCard = (item: DigestItem, href: string, lead: boolean, topic = ""): TemplateResult =>
-  html`<a class=${lead ? "card lead" : "card"} href=${href}>
+const poster = (view: CardView, lead: boolean): TemplateResult | typeof nothing =>
+  lead && !view.imageUrl
+    ? nothing
+    : html`<ui-poster src=${view.imageUrl} label=${lead ? view.sourceTitle : ""}></ui-poster>`;
+
+/**
+ * One card linking to its article. The lead card carries a wide poster; the
+ * rest are compact rows with a thumbnail, so the eye has somewhere to start.
+ * A card holds only the gist; the whole story opens on tap. The link is named
+ * by its title alone and described by the rest, so a screen reader does not
+ * read the whole gist as the name.
+ */
+export const card = (view: CardView, href: string, lead: boolean): TemplateResult => {
+  const id = `card-${(cards += 1)}`;
+  return html`<a
+    class=${lead ? "card lead" : "card"}
+    href=${href}
+    aria-labelledby=${`${id}-title`}
+    aria-describedby=${[view.kind ? `${id}-kind` : "", `${id}-kicker`, view.gist ? `${id}-gist` : ""].filter(Boolean).join(" ")}
+  >
     <span class="text">
-      <span class="kicker">${kicker(item, topic)}</span>
-      <span class="title">${item.title}</span>
-      ${item.summary ? html`<span class="gist">${item.summary}</span>` : nothing}
+      ${view.kind ? html`<span class="kind" id=${`${id}-kind`}>${view.kind}</span>` : nothing}
+      <span class="kicker" id=${`${id}-kicker`}>${view.kicker}</span>
+      <span class="title" id=${`${id}-title`}>${view.title}</span>
+      ${view.gist ? html`<span class="gist" id=${`${id}-gist`}>${view.gist}</span>` : nothing}
     </span>
-    <ui-poster src=${item.imageUrl ?? ""} label=${item.sourceTitle}></ui-poster>
+    ${poster(view, lead)}
   </a>`;
+};
+
+/** A digest's news item as a card; `topic` leads the kicker when given. */
+export const newsCard = (item: DigestItem, href: string, lead: boolean, topic = ""): TemplateResult =>
+  card(
+    {
+      title: item.title,
+      gist: item.summary,
+      kicker: kicker(item, topic),
+      imageUrl: item.imageUrl ?? "",
+      sourceTitle: item.sourceTitle,
+    },
+    href,
+    lead,
+  );
 
 export const newsCardCss = css`
   a.card {
@@ -55,6 +102,14 @@ export const newsCardCss = css`
   a.card.lead ui-poster {
     order: -1;
     aspect-ratio: 16 / 9;
+  }
+
+  .kind {
+    display: block;
+    font-family: var(--pna-hand);
+    font-size: 1.15rem;
+    line-height: 1.2;
+    color: var(--pna-text);
   }
 
   .kicker {

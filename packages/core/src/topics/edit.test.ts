@@ -25,6 +25,14 @@ describe("createTopic", () => {
     });
   });
 
+  it("keeps a feed role other than the default, and stores the default as no field", () => {
+    const news = createTopic({ parentId: null, title: "Генуя", feed: "news" }, deps());
+    const both = createTopic({ parentId: null, title: "Италия", feed: "both" }, deps());
+    if (!news.ok || !both.ok) throw new Error("expected ok");
+    expect(news.value.feed).toBe("news");
+    expect("feed" in both.value).toBe(false);
+  });
+
   it("fills defaults and trims input", () => {
     const result = createTopic({ parentId: null, title: "  Музыка  ", brief: " синты " }, deps());
     if (!result.ok) throw new Error("expected ok");
@@ -77,6 +85,22 @@ describe("updateTopic", () => {
     expect(result.value.brief).toBe("бриф");
     expect(result.value.updatedAt).toBe(T1);
     expect(result.value.createdAt).toBe(T0);
+  });
+
+  it("sets where the topic shows up in the feed, and keeps it when the patch says nothing", () => {
+    const learning = updateTopic(makeTopic(), { feed: "learning" }, T1);
+    if (!learning.ok) throw new Error("expected ok");
+    expect(learning.value.feed).toBe("learning");
+
+    const untouched = updateTopic(learning.value, { title: "Другое" }, T1);
+    if (!untouched.ok) throw new Error("expected ok");
+    expect(untouched.value.feed).toBe("learning");
+  });
+
+  it("drops the field for the default, so an untouched topic and a reset one look the same", () => {
+    const reset = updateTopic(makeTopic({ feed: "off" }), { feed: "both" }, T1);
+    if (!reset.ok) throw new Error("expected ok");
+    expect("feed" in reset.value).toBe(false);
   });
 
   it("rejects blanking the title", () => {

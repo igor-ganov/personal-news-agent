@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { formatElapsed } from "../format/labels.js";
+import { QUEUED_STEP } from "../format/progress.js";
 import { mount, query, text, unmountAll } from "../testing/dom.js";
 import { UiTaskStatus } from "./ui-task-status.js";
 
@@ -61,5 +62,19 @@ describe("ui-task-status steps", () => {
     expect(text(element)).toContain("Поиск 2: «tokio»");
     expect(text(element)).toContain("Смотрю: tokio.rs");
     expect(query(element, "[role=status]")?.textContent).toContain("Поиск 2: «tokio»");
+  });
+});
+
+describe("ui-task-status — waiting for the coworker (CW-9)", () => {
+  it("shows neither a spinner nor a running timer while the job only waits in the queue", async () => {
+    const element = new UiTaskStatus();
+    element.label = "Ищу источники";
+    element.since = "2026-08-22T10:00:00Z";
+    element.steps = [QUEUED_STEP];
+    await mount(element);
+
+    expect(query<HTMLElement>(element, ".spinner")?.hidden).toBe(true);
+    expect(query<HTMLElement>(element, "time")?.hidden).toBe(true);
+    expect(query(element, "[role=status]")?.textContent).toContain("Ждёт коворкера — он заходит раз в час");
   });
 });

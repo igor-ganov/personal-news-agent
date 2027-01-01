@@ -14,6 +14,11 @@ export const JOBS = `${API}/jobs`;
 /** Ideas and proposed settings, answered in the request. */
 export const SUGGEST = `${API}/suggest`;
 
+/** The feed the server builds, the profile it is built from, and orders for a run. */
+export const FEED = `${API}/feed`;
+/** An order for a feed run now. */
+export const FEED_REFRESH = /^POST .*\/feed\/refresh$/;
+
 /** Everything that brings an account onto the device: sign-in, then its data. */
 export const SIGN_IN = [AUTH, STATE] as const;
 

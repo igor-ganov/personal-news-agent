@@ -53,3 +53,20 @@ describe("ui-button wording", () => {
     expect(query(element, "button .label")).toBeNull();
   });
 });
+
+describe("ui-button — unavailable", () => {
+  it("says it cannot be pressed without losing focus, and swallows the press", async () => {
+    const element = await render("secondary");
+    element.unavailable = true;
+    await element.updateComplete;
+    const presses: Event[] = [];
+    element.addEventListener("click", (event) => presses.push(event));
+
+    const button = query<HTMLButtonElement>(element, "button");
+    button?.click();
+
+    expect(button?.getAttribute("aria-disabled")).toBe("true");
+    expect(button?.disabled).toBe(false);
+    expect(presses).toHaveLength(0);
+  });
+});

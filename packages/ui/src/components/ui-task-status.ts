@@ -1,3 +1,4 @@
+import { QUEUED_STEP } from "../format/progress.js";
 import { css, html, LitElement, type PropertyValues } from "lit";
 import { formatElapsed, isoDuration } from "../format/labels.js";
 import { baseCss } from "../styles/tokens.js";
@@ -154,10 +155,13 @@ export class UiTaskStatus extends LitElement {
     // Every step is on screen in the list, hidden from assistive tech, which
     // hears the current one with the label instead.
     const [current] = this.steps;
+    // A job that only waits for the coworker's hourly round shows no spinner and
+    // no ticking timer: both would promise seconds (CW-9).
+    const waiting = current === QUEUED_STEP;
     return html`
-      <span class="spinner" aria-hidden="true"></span>
+      <span class="spinner" aria-hidden="true" ?hidden=${waiting}></span>
       <span role="status">${this.label}…${this.announced(current)}</span>
-      <time ?hidden=${this.since.length === 0} datetime=${isoDuration(this._elapsed)}>${formatElapsed(this._elapsed)}</time>
+      <time ?hidden=${waiting || this.since.length === 0} datetime=${isoDuration(this._elapsed)}>${formatElapsed(this._elapsed)}</time>
       <ul class="steps" aria-hidden="true" ?hidden=${!current}>
         ${this.steps.map((step) => html`<li>${step}</li>`)}
       </ul>

@@ -14,6 +14,7 @@ export * from "./routing/route.js";
 export * from "./components/ui-button.js";
 export * from "./components/ui-icon-button.js";
 export * from "./components/ui-check.js";
+export * from "./components/ui-choice.js";
 export * from "./components/ui-stepper.js";
 export * from "./sketch/icons.js";
 export * from "./components/ui-pencil-button.js";
@@ -46,6 +47,9 @@ export * from "./digests/pna-digest-view.js";
 export * from "./digests/pna-article-view.js";
 export * from "./digests/pna-since.js";
 export * from "./digests/pna-feed-panel.js";
+export * from "./digests/pna-home-feed.js";
+export * from "./digests/feed-item.js";
+export * from "./digests/news-card.js";
 export * from "./format/local-time.js";
 
 export * from "./skills/pna-program-list.js";

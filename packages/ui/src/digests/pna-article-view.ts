@@ -1,4 +1,4 @@
-import type { ArticleBlock, DigestItem } from "@pna/core";
+import type { ArticleBlock, DigestItem, FeedSource } from "@pna/core";
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { drawnIcon, iconCss } from "../sketch/icons.js";
 import { baseCss } from "../styles/tokens.js";
@@ -41,9 +41,33 @@ const renderBlock = (block: ArticleBlock, lead: boolean): TemplateResult => {
 export class PnaArticleView extends LitElement {
   static override properties = {
     item: { type: Object },
+    kind: { type: String },
+    concepts: { type: Array },
+    buildsOn: { type: Array },
+    sources: { type: Array },
+    byline: { type: String },
   };
 
   declare item: DigestItem;
+  /** What kind of feed item this is, e.g. «Учёба · Психология»; "" for news. */
+  declare kind: string;
+  /** What a learning item teaches. */
+  declare concepts: readonly string[];
+  /** What it builds on that was learned before. */
+  declare buildsOn: readonly string[];
+  /** The pages a compilation was written from. */
+  declare sources: readonly FeedSource[];
+  /** The line above the title; "" means source, date and reading time of the item. */
+  declare byline: string;
+
+  constructor() {
+    super();
+    this.kind = "";
+    this.concepts = [];
+    this.buildsOn = [];
+    this.sources = [];
+    this.byline = "";
+  }
 
   static override styles = [
     baseCss,
@@ -179,6 +203,46 @@ export class PnaArticleView extends LitElement {
         color: var(--pna-text-dim);
       }
 
+      .kind {
+        margin: 0 0 4px;
+        font-family: var(--pna-hand);
+        font-size: 1.2rem;
+      }
+
+      .learning {
+        margin: 0 0 var(--pna-gap);
+        font-size: 0.95rem;
+        line-height: 1.5;
+      }
+
+      .learning p {
+        margin: 0 0 4px;
+      }
+
+      .learning .what {
+        color: var(--pna-text-dim);
+      }
+
+      section.sources h2 {
+        margin: 1.6em 0 0.4em;
+        font-size: 1.1rem;
+      }
+
+      section.sources ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      section.sources a {
+        display: inline-flex;
+        align-items: center;
+        min-height: var(--pna-tap);
+        color: var(--pna-text);
+        text-decoration: underline;
+        text-underline-offset: 4px;
+      }
+
       .missing {
         color: var(--pna-text-dim);
         font-size: 0.9rem;
@@ -196,6 +260,31 @@ export class PnaArticleView extends LitElement {
     `,
   ];
 
+  /* The wording is the app's UI copy, Russian by design. */
+  private renderLearning(): TemplateResult | typeof nothing {
+    const line = (what: string, values: readonly string[]): TemplateResult | typeof nothing =>
+      values.length > 0 ? html`<p><span class="what">${what}:</span> ${values.join(", ")}</p>` : nothing;
+    return this.concepts.length + this.buildsOn.length > 0
+      ? html`<div class="learning">${line("Чему учит", this.concepts)} ${line("Опирается на", this.buildsOn)}</div>`
+      : nothing;
+  }
+
+  private renderSources(): TemplateResult | typeof nothing {
+    return this.sources.length > 0
+      ? html`<section class="sources" aria-labelledby="sources-heading">
+          <h2 id="sources-heading">Источники подборки</h2>
+          <ul>
+            ${this.sources.map(
+              (source) =>
+                html`<li>
+                  <a href=${source.url} target="_blank" rel="noopener noreferrer">${source.title || source.url}</a>
+                </li>`,
+            )}
+          </ul>
+        </section>`
+      : nothing;
+  }
+
   override render() {
     const item = this.item;
     if (!item) return nothing;
@@ -203,16 +292,19 @@ export class PnaArticleView extends LitElement {
     const lead = blocks.findIndex((block) => block.kind === "paragraph");
 
     return html`<article>
-      <ui-poster src=${item.imageUrl ?? ""} label=${item.sourceTitle}></ui-poster>
-      <p class="byline">${kicker(item)}</p>
+      ${item.imageUrl ? html`<ui-poster src=${item.imageUrl} label=${item.sourceTitle}></ui-poster>` : nothing}
+      ${this.kind ? html`<p class="kind">${this.kind}</p>` : nothing}
+      <p class="byline">${this.byline || kicker(item)}</p>
       <h1>${item.title}</h1>
       ${item.summary ? html`<p class="standfirst">${item.summary}</p>` : nothing}
       ${item.relevance
         ? html`<aside class="why"><span class="tag">Почему это вам</span>${item.relevance}</aside>`
         : nothing}
+      ${this.renderLearning()}
       ${blocks.length > 0
         ? html`<div class="body">${blocks.map((block, i) => renderBlock(block, i === lead))}</div>`
         : html`<p class="missing">Полный текст появится в выпусках, собранных после обновления.</p>`}
+      ${this.renderSources()}
       ${item.url
         ? html`<a class="source" href=${item.url} target="_blank" rel="noopener noreferrer"
             >Открыть первоисточник${item.sourceTitle ? ` · ${item.sourceTitle}` : ""}</a

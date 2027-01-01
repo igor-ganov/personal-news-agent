@@ -1,4 +1,5 @@
 import type { AppContext } from "../container.js";
+import { pushFeedProfile } from "./feed.js";
 
 /**
  * Keeping the account's copy current without anyone pressing anything.
@@ -42,6 +43,8 @@ export const startAutoSync = (ctx: AppContext, options: AutoSyncOptions = {}): (
     try {
       const result = await service.sync();
       if (!result.ok) options.onError?.(result.error.message);
+      // The server plans the feed from the topics it is handed, never from the synced document.
+      else void pushFeedProfile(ctx);
     } finally {
       running = false;
       if (again && !stopped) {
@@ -87,5 +90,7 @@ export const syncNow = async (ctx: AppContext): Promise<"offline" | "synced" | s
   if (!service?.current()) return "offline";
 
   const result = await service.sync();
-  return result.ok ? "synced" : result.error.message;
+  if (!result.ok) return result.error.message;
+  await pushFeedProfile(ctx);
+  return "synced";
 };

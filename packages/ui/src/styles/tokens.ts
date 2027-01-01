@@ -169,6 +169,16 @@ export const baseCss = css`
     outline-offset: 2px;
   }
 
+  /* Read by a screen reader, not shown. */
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
   .truncate {
     overflow: hidden;
     text-overflow: ellipsis;

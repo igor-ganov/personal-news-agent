@@ -149,3 +149,74 @@ describe("pna-topic-form at first sight", () => {
     expect(query(element, ".actions ui-button[variant='primary']")).not.toBeNull();
   });
 });
+
+describe("pna-topic-form — «В ленте»", () => {
+  const radios = (form: PnaTopicForm): HTMLInputElement[] => {
+    const choice = query<HTMLElement>(form, "ui-choice.feed");
+    return [...(choice?.shadowRoot?.querySelectorAll<HTMLInputElement>("input[type=radio]") ?? [])];
+  };
+
+  it("offers the four roles to a root topic, news and learning chosen by default", async () => {
+    const form = await mount(new PnaTopicForm());
+    const choice = query<HTMLElement & { options: { label: string }[]; value: string }>(form, "ui-choice.feed");
+    expect(choice?.options.map((option) => option.label)).toEqual([
+      "Новости и учёба",
+      "Только новости",
+      "Только учёба",
+      "Не показывать",
+    ]);
+    expect(choice?.value).toBe("both");
+  });
+
+  it("is not offered for a subtopic: only a root topic has a place in the feed", async () => {
+    const form = await mount(Object.assign(new PnaTopicForm(), { parentTitle: "Италия" }));
+    expect(query(form, "ui-choice.feed")).toBeNull();
+    const child = await mount(
+      Object.assign(new PnaTopicForm(), {
+        topic: {
+          id: topicId("t2"),
+          parentId: topicId("t1"),
+          title: "Генуя",
+          brief: "",
+          focusAreas: [],
+          excludes: [],
+          language: "ru",
+          level: "intermediate" as const,
+          createdAt: instantOf("2027-01-01T00:00:00Z"),
+          updatedAt: instantOf("2027-01-01T00:00:00Z"),
+        },
+      }),
+    );
+    expect(query(child, "ui-choice.feed")).toBeNull();
+  });
+
+  it("shows the topic's saved role and saves the chosen one", async () => {
+    const form = await mount(
+      Object.assign(new PnaTopicForm(), {
+        topic: {
+          id: topicId("t1"),
+          parentId: null,
+          title: "Психология",
+          brief: "",
+          focusAreas: [],
+          excludes: [],
+          language: "ru",
+          level: "intermediate" as const,
+          feed: "learning" as const,
+          createdAt: instantOf("2027-01-01T00:00:00Z"),
+          updatedAt: instantOf("2027-01-01T00:00:00Z"),
+        },
+      }),
+    );
+    await query<HTMLElement & { updateComplete: Promise<boolean> }>(form, "ui-choice.feed")?.updateComplete;
+    expect(radios(form).find((radio) => radio.checked)?.value).toBe("learning");
+
+    const saved = capture<TopicFormValue>(form, "topic-save");
+    radios(form).find((radio) => radio.value === "off")?.click();
+    await form.updateComplete;
+    const save = queryAll<HTMLElement>(form, ".actions ui-button").find((button) => (button.textContent ?? "").includes("Сохранить"));
+    await click(form, save ?? null);
+
+    expect(saved[0]?.feed).toBe("off");
+  });
+});

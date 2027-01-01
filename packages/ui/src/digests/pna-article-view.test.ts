@@ -81,3 +81,51 @@ describe("pna-article-view — an article worth reading", () => {
     expect(query(element, "a.source")).not.toBeNull();
   });
 });
+
+describe("pna-article-view — a learning item of the feed", () => {
+  const learningView = async (over: Partial<PnaArticleView>): Promise<PnaArticleView> => {
+    const element = Object.assign(new PnaArticleView(), { item: { ...item, url: "" }, ...over });
+    return mount(element);
+  };
+
+  it("lists a compilation's sources as links opening outside the app", async () => {
+    const element = await learningView({
+      kind: "Учёба · Психология · Подборка ИИ",
+      sources: [
+        { title: "Первый", url: "https://a.example/1" },
+        { title: "Второй", url: "https://b.example/2" },
+      ],
+    });
+    const links = queryAll<HTMLAnchorElement>(element, "section.sources a");
+    expect(links.map((link) => [link.textContent?.trim(), link.href, link.target])).toEqual([
+      ["Первый", "https://a.example/1", "_blank"],
+      ["Второй", "https://b.example/2", "_blank"],
+    ]);
+    expect(query(element, "section.sources h2")?.textContent).toBe("Источники подборки");
+    expect(query(element, ".kind")?.textContent?.trim()).toBe("Учёба · Психология · Подборка ИИ");
+  });
+
+  it("names what it teaches and what it builds on", async () => {
+    const element = await learningView({ concepts: ["Контекст", "Память"], buildsOn: ["Промпты"] });
+    expect(text(element)).toContain("Чему учит: Контекст, Память");
+    expect(text(element)).toContain("Опирается на: Промпты");
+  });
+
+  it("says nothing of it for a news item", async () => {
+    const element = await view();
+    expect(query(element, "section.sources")).toBeNull();
+    expect(text(element)).not.toContain("Опирается на");
+  });
+});
+
+describe("pna-article-view — no picture, no empty frame", () => {
+  it("leaves the poster out when there is no picture, and takes a byline it is given", async () => {
+    const element = Object.assign(new PnaArticleView(), {
+      item: { ...item, imageUrl: undefined },
+      byline: "2 источника · 1 янв.",
+    });
+    await mount(element);
+    expect(query(element, "ui-poster")).toBeNull();
+    expect(query(element, ".byline")?.textContent).toBe("2 источника · 1 янв.");
+  });
+});

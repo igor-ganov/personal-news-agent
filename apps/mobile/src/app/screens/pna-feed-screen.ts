@@ -8,7 +8,7 @@ import "@pna/ui";
 
 /**
  * The common feed: asks every topic for its news since one moment, then shows
- * them merged. The gathering being read comes from the address (`#/feed/<batch>`).
+ * them merged. The gathering being read comes from the address (`#/news/<batch>`).
  */
 export class PnaFeedScreen extends ConnectedElement {
   static override properties = {
@@ -41,7 +41,7 @@ export class PnaFeedScreen extends ConnectedElement {
     const titles = Object.fromEntries(topics.map((topic) => [topic.id, topic.title]));
 
     return html`
-      <pna-app-bar heading="Общая лента" canGoBack @go-back=${() => goBack()}></pna-app-bar>
+      <pna-app-bar heading="Новости по темам" canGoBack @go-back=${() => goBack()}></pna-app-bar>
       <main>
         <pna-feed-panel
           .batches=${feedBatches(state.digests)}
@@ -54,10 +54,10 @@ export class PnaFeedScreen extends ConnectedElement {
           .error=${keys.map((key) => this.taskError(key)).find((message) => message.length > 0) ?? ""}
           .selected=${this.batch}
           @feed-select=${(e: CustomEvent<string>) =>
-            replace(routeHref(e.detail ? { name: "feed", batch: e.detail } : { name: "feed" }))}
+            replace(routeHref(e.detail ? { name: "news", batch: e.detail } : { name: "news" }))}
           @feed-request=${(e: CustomEvent<string>) => {
             // The new feed shows as soon as it lands: nothing older stays pinned.
-            replace(routeHref({ name: "feed" }));
+            replace(routeHref({ name: "news" }));
             void generateFeed(this.ctx, instantOf(e.detail));
           }}
         ></pna-feed-panel>

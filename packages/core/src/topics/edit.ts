@@ -1,6 +1,6 @@
 import { err, ok, type Result } from "../fp/result.js";
 import { focusId, type FocusId, type IdFactory, type TopicId } from "../model/ids.js";
-import type { FocusArea, Topic, TopicLevel } from "../model/topic.js";
+import type { FeedRole, FocusArea, Topic, TopicLevel } from "../model/topic.js";
 import type { Instant } from "../time/instant.js";
 import { isDescendantOf, type TopicMap } from "./tree.js";
 
@@ -18,6 +18,8 @@ export interface TopicDraft {
   readonly excludes?: readonly string[];
   readonly language?: string;
   readonly level?: TopicLevel;
+  /** Only a root topic's role matters to the feed. */
+  readonly feed?: FeedRole;
 }
 
 export interface EditDeps {
@@ -45,6 +47,7 @@ export const createTopic = (draft: TopicDraft, deps: EditDeps): Result<Topic, To
   if (title.length === 0) return err("empty-title");
 
   return ok({
+    ...(draft.feed && draft.feed !== "both" ? { feed: draft.feed } : {}),
     id: deps.ids.next("topic") as TopicId,
     parentId: draft.parentId,
     title,
@@ -61,8 +64,15 @@ export const createTopic = (draft: TopicDraft, deps: EditDeps): Result<Topic, To
 };
 
 export type TopicPatch = Partial<
-  Pick<Topic, "title" | "brief" | "excludes" | "language" | "level">
+  Pick<Topic, "title" | "brief" | "excludes" | "language" | "level" | "feed">
 >;
+
+/** The feed role after a patch; the default ("both") is stored as no field at all. */
+const withFeed = (topic: Topic, feed: FeedRole | undefined): Topic => {
+  const role = feed ?? topic.feed;
+  const { feed: _previous, ...rest } = topic;
+  return role === undefined || role === "both" ? rest : { ...rest, feed: role };
+};
 
 export const updateTopic = (
   topic: Topic,
@@ -73,7 +83,7 @@ export const updateTopic = (
   if (title.length === 0) return err("empty-title");
 
   return ok({
-    ...topic,
+    ...withFeed(topic, patch.feed),
     title,
     brief: patch.brief === undefined ? topic.brief : patch.brief.trim(),
     excludes: patch.excludes === undefined ? topic.excludes : trimmedNonEmpty(patch.excludes),

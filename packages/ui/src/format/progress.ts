@@ -12,13 +12,16 @@ const ITEM: Readonly<Record<ProgressSubject, (item: string, n: number) => string
   quiz: (item, n) => `Вопрос ${n}: «${item}»`,
 };
 
+/** CW-9: production jobs wait for the coworker's hourly round, not for a minute tick. */
+export const QUEUED_STEP = "Ждёт коворкера — он заходит раз в час";
+
 const searchesSoFar = (progress: GenerationProgress): readonly string[] =>
   progress.searches > 0 ? [`Позади поисков: ${progress.searches}`] : [];
 
 const STAGE: Readonly<
   Record<ProgressStage, (subject: ProgressSubject, progress: GenerationProgress) => readonly string[]>
 > = {
-  queued: () => ["В очереди на сервере — начнётся в течение минуты"],
+  queued: () => [QUEUED_STEP],
   thinking: (_subject, progress) =>
     progress.searches === 0
       ? ["Обдумываю, с чего начать"]

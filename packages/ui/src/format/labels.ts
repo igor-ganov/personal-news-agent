@@ -1,5 +1,6 @@
 import type {
   ContinuationMode,
+  FeedRole,
   Instant,
   SourceKind,
   SourceStatus,
@@ -31,6 +32,14 @@ export const LEVEL_LABEL: Record<TopicLevel, string> = {
   beginner: "начальный",
   intermediate: "средний",
   advanced: "продвинутый",
+};
+
+/** Where a root topic shows up in the feed (FD-1), in the order the form offers them. */
+export const FEED_ROLE_LABEL: Readonly<Record<FeedRole, string>> = {
+  both: "Новости и учёба",
+  news: "Только новости",
+  learning: "Только учёба",
+  off: "Не показывать",
 };
 
 export const CONTINUATION_LABEL: Record<ContinuationMode, string> = {

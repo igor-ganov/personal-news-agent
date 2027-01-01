@@ -1,7 +1,16 @@
-import { TOPIC_LEVELS, type Setup, type Suggestion, type Topic, type TopicLevel } from "@pna/core";
+import {
+  FEED_ROLES,
+  feedRoleOf,
+  TOPIC_LEVELS,
+  type FeedRole,
+  type Setup,
+  type Suggestion,
+  type Topic,
+  type TopicLevel,
+} from "@pna/core";
 import { css, html, LitElement, type PropertyValues } from "lit";
 import { emit } from "../events.js";
-import { formatCount, LEVEL_LABEL } from "../format/labels.js";
+import { FEED_ROLE_LABEL, formatCount, LEVEL_LABEL } from "../format/labels.js";
 import { fillUntouched, touch } from "../setup/fill.js";
 import { renderSetupStatus } from "../setup/setup-status.js";
 import { drawnIcon, iconCss } from "../sketch/icons.js";
@@ -9,6 +18,7 @@ import { baseCss } from "../styles/tokens.js";
 import { emptyFocusRow, type FocusRow } from "./pna-focus-editor.js";
 import "../components/ui-button.js";
 import "../components/ui-chip.js";
+import "../components/ui-choice.js";
 import "../components/ui-field.js";
 import "./pna-focus-editor.js";
 import "../suggestions/pna-suggestions.js";
@@ -19,7 +29,13 @@ export interface TopicFormValue {
   readonly level: TopicLevel;
   readonly excludes: readonly string[];
   readonly focusAreas: readonly FocusRow[];
+  /** Where a root topic shows up in the feed; a subtopic keeps "both" and it means nothing. */
+  readonly feed: FeedRole;
 }
+
+const FEED_OPTIONS = FEED_ROLES.map((role) => ({ value: role, label: FEED_ROLE_LABEL[role] }));
+
+const roleOf = (value: string): FeedRole => FEED_ROLES.find((role) => role === value) ?? "both";
 
 /** The fields a proposal from the name may fill; the name itself is always the user's. */
 const SETUP_FIELDS = ["brief", "level", "focusAreas", "excludes"] as const;
@@ -94,7 +110,7 @@ export class PnaTopicForm extends LitElement {
     this.setupBusy = false;
     this.setupError = "";
     this._picked = "";
-    this._value = { title: "", brief: "", level: "intermediate", excludes: [], focusAreas: [] };
+    this._value = { title: "", brief: "", level: "intermediate", excludes: [], focusAreas: [], feed: "both" };
   }
 
   static override styles = [
@@ -232,8 +248,9 @@ export class PnaTopicForm extends LitElement {
             detail: f.detail,
             weight: f.weight,
           })),
+          feed: feedRoleOf(this.topic),
         }
-      : { title: "", brief: "", level: "intermediate", excludes: [], focusAreas: [emptyFocusRow()] };
+      : { title: "", brief: "", level: "intermediate", excludes: [], focusAreas: [emptyFocusRow()], feed: "both" };
   }
 
   private patch(patch: Partial<TopicFormValue>): void {
@@ -259,6 +276,22 @@ export class PnaTopicForm extends LitElement {
     this._picked = idea.title;
     this._touched = touch(this._touched, "brief", "focusAreas");
     this.patch({ title: idea.title, brief: idea.brief, focusAreas: focusRows(idea.focus) });
+  }
+
+  /** Only a root topic has a place in the feed: a subtopic is part of its root's. */
+  private isRoot(): boolean {
+    return !this.parentTitle && (this.topic === null || this.topic.parentId === null);
+  }
+
+  private renderFeedRole() {
+    return html`<ui-choice
+      class="feed"
+      legend="В ленте"
+      name="feed-role"
+      .value=${this._value.feed}
+      .options=${FEED_OPTIONS}
+      @choice-change=${(e: CustomEvent<string>) => this.patch({ feed: roleOf(e.detail) })}
+    ></ui-choice>`;
   }
 
   private renderIdeas() {
@@ -312,6 +345,7 @@ export class PnaTopicForm extends LitElement {
           .value=${this._value.brief}
           @field-input=${(e: CustomEvent<string>) => this.edit("brief", e.detail)}
         ></ui-field>
+        ${this.isRoot() ? this.renderFeedRole() : null}
 
         <details>
           <summary>
