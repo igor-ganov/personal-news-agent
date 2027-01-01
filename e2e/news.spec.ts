@@ -1,48 +1,35 @@
-import { expect, test, type Page } from "@playwright/test";
-import { LABELS, SEEDED_TOPICS } from "./locators.js";
+import { byCss, byRole, byText, ensure, first, nth, test, within } from "@igor-ganov/e2e-toolkit";
+import { LABELS, NEWS_CARDS, SEEDED_TOPICS, topicButton } from "./locators.js";
+import { openApp, startAccount } from "./support/account.js";
 import { queueJobs, runCron } from "./support/jobs.js";
+import { JOBS } from "./support/requests.js";
 
-
-const withAuthenticator = async (page: Page): Promise<void> => {
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send("WebAuthn.enable");
-  await cdp.send("WebAuthn.addVirtualAuthenticator", {
-    options: {
-      protocol: "ctap2",
-      transport: "internal",
-      hasResidentKey: true,
-      hasUserVerification: true,
-      isUserVerified: true,
-      automaticPresenceSimulation: true,
-    },
-  });
-};
-
-test("the news is a feed of cards, and a card opens an article worth reading", async ({ page }) => {
-  await withAuthenticator(page);
-  await page.goto("/");
-  await page.getByRole("button", { name: LABELS.newAccount }).click();
-  await page.getByRole("button", { name: new RegExp(`^${SEEDED_TOPICS[0]}`) }).click();
-  await queueJobs(page, () => page.getByRole("button", { name: LABELS.gatherNews }).click(), 1);
-  await runCron(page);
+test("the news is a feed of cards, and a card opens an article worth reading", async ({ app, api }) => {
+  await app.clock.install();
+  await openApp(app);
+  await startAccount(app);
+  await app.click(topicButton(SEEDED_TOPICS[0]));
+  await queueJobs(app, (expecting) => expecting.click(byRole("button", { name: LABELS.gatherNews })), 1);
+  await runCron(api, app);
 
   // Every item is a card with a picture: a real poster, or a drawn stand-in.
-  const cards = page.getByRole("link", { name: new RegExp(LABELS.mockItem) });
-  await expect(cards.first()).toBeVisible();
-  const poster = cards.first().locator("ui-poster img");
-  await expect(poster).toHaveJSProperty("complete", true);
-  expect(await poster.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
-  await expect(cards.nth(1).locator("ui-poster .placeholder")).toBeVisible();
+  const card = first(NEWS_CARDS);
+  await app.expecting(JOBS).see(card).visible();
+  const poster = within(card, byCss("ui-poster img"));
+  await app.see(poster).property("complete", true);
+  const width = await app.runOn(poster, (img) => Number(Reflect.get(img, "naturalWidth")));
+  ensure.above(width, 0, "the poster's natural width");
+  await app.see(within(nth(NEWS_CARDS, 1), byCss("ui-poster .placeholder"))).visible();
 
-  const title = (await cards.first().locator(".title").textContent()) ?? "";
-  await cards.first().click();
+  const title = await app.read(within(card, byCss(".title")));
+  await app.click(card);
 
   // The article is broken up for reading: the title, a subheading, the number that matters.
-  await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
-  await expect(page.getByRole("heading", { level: 2, name: LABELS.mockHeading })).toBeVisible();
-  await expect(page.getByText(LABELS.mockFigure, { exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: new RegExp(LABELS.openSource) })).toHaveAttribute("target", "_blank");
+  await app.see(byRole("heading", { level: 1, name: title })).visible();
+  await app.see(byRole("heading", { level: 2, name: LABELS.mockHeading })).visible();
+  await app.see(byText(LABELS.mockFigure, { exact: true })).visible();
+  await app.see(byRole("link", { name: new RegExp(LABELS.openSource) })).attr("target", "_blank");
 
-  await page.getByRole("button", { name: LABELS.back }).click();
-  await expect(cards.first()).toBeVisible();
+  await app.click(byRole("button", { name: LABELS.back }));
+  await app.see(card).visible();
 });
