@@ -6,7 +6,7 @@ MCP server; (2) the app becomes one feed that mixes balanced news on his topics 
 follows a strategy.
 
 Defaults chosen without asking (reversible, stated in the release report):
-- The feed is built ahead of time on a schedule (every 6 hours by default) so that opening the app shows it at once;
+- The feed is built ahead of time on a schedule (every 12 hours by default: 14 news topics × 2 stories is already 28 stories a run) so that opening the app shows it at once;
   «Обновить» only orders an extra run that the coworker takes on its next hourly round.
 - Programs, lessons, quizzes and per-topic news stay, one tap away from the feed («Темы»); nothing is deleted.
 - One feed with a «Все / Новости / Учёба» switch, not two screens.
@@ -40,7 +40,7 @@ Defaults chosen without asking (reversible, stated in the release report):
   topics change: each root topic with its role in the feed (news, learning, both, off), brief, focus areas
   (sub-topics included) and excludes. A topic's role is edited in the topic form («В ленте»); default «Новости и учёба».
 - FD-2 Every hour THE api SHALL queue a `feed` job for each account with a profile WHEN the last feed run finished
-  more than `FEED_EVERY_HOURS` (default 6) hours ago and no feed job is queued or running; `POST /feed/refresh`
+  more than `FEED_EVERY_HOURS` (default 12) hours ago and no feed job is queued or running; `POST /feed/refresh`
   queues one at once (still one at a time).
 - FD-3 The feed job input SHALL carry: the window (since the last run, at least 24 h), per news topic an equal quota
   (2 items), the learning tracks chosen for this run (the 3 least recently served, 1 item each) with the concepts

@@ -19,7 +19,7 @@ import { planFeed, type FeedHistoryItem } from "./plan.js";
 /** The task key of the feed job: one live feed run per account, on any device. */
 export const FEED_TASK_KEY = "feed";
 /** FD-2: how old the last run may get before the server orders the next one by itself. */
-export const DEFAULT_FEED_EVERY_HOURS = 6;
+export const DEFAULT_FEED_EVERY_HOURS = 12;
 const HISTORY_LIMIT = 1_000;
 const PAGE_LIMIT = 200;
 
