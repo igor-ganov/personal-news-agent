@@ -24,8 +24,15 @@ export interface Env {
   readonly PROVIDER_KEY_SECRET?: string;
   /** Model used when the account did not pin one. */
   readonly DEFAULT_MODEL?: string;
-  /** `mock` runs generation offline — the end-to-end run only, never a deployment. */
+  /**
+   * Who runs queued jobs: unset = the cron through the model API, `coworker` =
+   * the Claude coworker through /mcp (CW-3), `mock` = offline, end-to-end run only.
+   */
   readonly GENERATOR?: string;
+  /** Bearer key of the coworker connector (CW-2); without it /mcp lets nobody in. */
+  readonly COWORKER_KEY?: string;
+  /** The key being rotated out; accepted until the connector holds the new one. */
+  readonly COWORKER_KEY_PREVIOUS?: string;
   /** Jobs per cron tick; the end-to-end run raises it, a deployment leaves it unset. */
   readonly JOBS_PER_TICK?: string;
 }

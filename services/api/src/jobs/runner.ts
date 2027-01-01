@@ -47,7 +47,7 @@ export interface RunnerDeps {
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
-const parseRequest = (row: JobRow): AgentJobRequest | undefined => {
+export const parseRequest = (row: JobRow): AgentJobRequest | undefined => {
   if (!isAgentJobKind(row.kind)) return undefined;
   try {
     const input: unknown = JSON.parse(row.input);
@@ -199,7 +199,10 @@ export const runnerDeps = (env: Env): RunnerDeps => ({
  * thirty seconds after the response.
  */
 export const runPending = (env: Env, limit = tickSize(env)): Promise<void> =>
-  createRunner(env, runnerDeps(env)).runPending(limit);
+  cronRunsJobs(env) ? createRunner(env, runnerDeps(env)).runPending(limit) : Promise.resolve();
+
+/** CW-3: with the coworker engine the cron never calls a model; the jobs wait for /mcp. */
+export const cronRunsJobs = (env: Pick<Env, "GENERATOR">): boolean => env.GENERATOR !== "coworker";
 
 /**
  * How many jobs a tick takes. `JOBS_PER_TICK` overrides it only where CPU is

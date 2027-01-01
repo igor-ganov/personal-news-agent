@@ -10,6 +10,9 @@ RP_ID = "pna-api.igor-ganov.workers.dev"
 RP_NAME = "Skill Grower"
 ALLOWED_ORIGINS = "https://pna-api.igor-ganov.workers.dev,http://localhost:4321,http://tauri.localhost"
 ANDROID_PACKAGE_NAME = "dev.ganov.pna"
+# Queued jobs are run by the Claude coworker through /mcp, on the owner's
+# subscription; the cron no longer calls any model API (CW-3).
+GENERATOR = "coworker"
 # SHA-256 отпечатки ключей, которыми подписан APK. Ключ, которого здесь нет,
 # Credential Manager не узнает, и вход по ключу доступа отвалится. Их два:
 # первый подписал уже установленную сборку, второй — тот, которым подписывает

@@ -26,6 +26,8 @@ export interface JobRow {
   heartbeat_at?: string | null;
   /** JSON `GenerationProgress` of the attempt in flight. */
   progress?: string | null;
+  /** Set while the coworker holds the job; see LEASE_MS. */
+  lease_until?: string | null;
 }
 
 const nowIso = (): string => new Date().toISOString();
@@ -49,6 +51,19 @@ export const STALE_AFTER_MS = 3 * 60_000;
 /** The SQL expression a job's last sign of life is read from. */
 const LAST_SEEN = "COALESCE(heartbeat_at, started_at)";
 
+/**
+ * A running job is dead when its lease ran out, or, without a lease, when its
+ * heartbeat went stale. The placeholders bind the staleness cutoff and now.
+ */
+const dead = (stale: string, now: string): string =>
+  `(CASE WHEN lease_until IS NULL THEN ${LAST_SEEN} <= ${stale} ELSE lease_until <= ${now} END)`;
+
+/** How long the coworker holds a job between two calls about it. */
+export const LEASE_MS = 45 * 60_000;
+
+/** What a job that ran out of coworker leases tells the owner. */
+export const COWORKER_GAVE_UP = "Коворкер не справился за 3 попытки. Попробуйте ещё раз.";
+
 const staleBefore = (): string => new Date(Date.now() - STALE_AFTER_MS).toISOString();
 
 /**
@@ -57,8 +72,8 @@ const staleBefore = (): string => new Date(Date.now() - STALE_AFTER_MS).toISOStr
  * every time (out of CPU, say) is re-claimed forever and the app spins forever.
  * The arguments are the placeholders the staleness cutoff and the cap bind to.
  */
-const claimable = (stale: string, maxAttempts: string): string =>
-  `attempts < ${maxAttempts} AND (status = 'queued' OR (status = 'running' AND ${LAST_SEEN} <= ${stale}))`;
+const claimable = (stale: string, maxAttempts: string, now: string): string =>
+  `attempts < ${maxAttempts} AND (status = 'queued' OR (status = 'running' AND ${dead(stale, now)}))`;
 
 /** Shown when the server gave up on a job whose runs kept dying. */
 export const STUCK_JOB_MESSAGE = "Генерация прервалась на сервере. Попробуйте ещё раз.";
@@ -172,8 +187,8 @@ export const claimJob = async (env: JobStore, id: string): Promise<boolean> => {
   const now = nowIso();
   const result = await env.DB.prepare(
     `UPDATE jobs SET status = 'running', attempts = attempts + 1, progress = NULL,
-       started_at = ?1, heartbeat_at = ?1, updated_at = ?1
-     WHERE id = ?2 AND ${claimable("?3", "?4")}`,
+       started_at = ?1, heartbeat_at = ?1, lease_until = NULL, updated_at = ?1
+     WHERE id = ?2 AND ${claimable("?3", "?4", "?1")}`,
   )
     .bind(now, id, staleBefore(), MAX_ATTEMPTS)
     .run();
@@ -248,9 +263,9 @@ export const deleteJob = async (env: JobStore, accountId: string, id: string): P
 /** Jobs that nobody is running: queued, or claimed by an invocation that died. */
 export const pendingJobs = async (env: JobStore, limit = 10): Promise<JobRow[]> => {
   const { results } = await env.DB.prepare(
-    `SELECT * FROM jobs WHERE ${claimable("?1", "?2")} ORDER BY created_at LIMIT ?3`,
+    `SELECT * FROM jobs WHERE ${claimable("?1", "?2", "?4")} ORDER BY created_at LIMIT ?3`,
   )
-    .bind(staleBefore(), MAX_ATTEMPTS, limit)
+    .bind(staleBefore(), MAX_ATTEMPTS, limit, nowIso())
     .all<JobRow>();
   return results ?? [];
 };
@@ -265,11 +280,12 @@ export const pendingJobs = async (env: JobStore, limit = 10): Promise<JobRow[]> 
  */
 export const failStuckJobs = async (env: JobStore): Promise<number> => {
   const result = await env.DB.prepare(
-    `UPDATE jobs SET status = 'failed', error_kind = 'timeout', error_message = ?1,
+    `UPDATE jobs SET status = 'failed', error_kind = 'timeout',
+       error_message = CASE WHEN lease_until IS NULL THEN ?1 ELSE ?5 END,
        finished_at = ?2, updated_at = ?2
-     WHERE status = 'running' AND ${LAST_SEEN} <= ?3 AND attempts >= ?4`,
+     WHERE status = 'running' AND ${dead("?3", "?2")} AND attempts >= ?4`,
   )
-    .bind(STUCK_JOB_MESSAGE, nowIso(), staleBefore(), MAX_ATTEMPTS)
+    .bind(STUCK_JOB_MESSAGE, nowIso(), staleBefore(), MAX_ATTEMPTS, COWORKER_GAVE_UP)
     .run();
   return result.meta.changes ?? 0;
 };
@@ -343,4 +359,51 @@ export const providerCredentials = async (
     if (apiKey) return { apiKey, model };
   }
   return env.ANTHROPIC_API_KEY ? { apiKey: env.ANTHROPIC_API_KEY, model } : null;
+};
+
+/* ---------------------------------------------------------------- coworker -- */
+
+const leaseEnd = (): string => new Date(Date.now() + LEASE_MS).toISOString();
+
+/**
+ * Claims the next job for the coworker: feed jobs first (the owner opens the
+ * app to read the feed), then the oldest. Two coworker sessions racing for one
+ * row both run the UPDATE; only the one that changed it gets the job.
+ */
+export const claimNextForCoworker = async (env: JobStore): Promise<JobRow | undefined> => {
+  const now = nowIso();
+  const { results } = await env.DB.prepare(
+    `SELECT * FROM jobs WHERE ${claimable("?1", "?2", "?3")}
+     ORDER BY (kind = 'feed') DESC, created_at LIMIT 5`,
+  )
+    .bind(staleBefore(), MAX_ATTEMPTS, now)
+    .all<JobRow>();
+  for (const row of results ?? []) {
+    const claimed = await env.DB.prepare(
+      `UPDATE jobs SET status = 'running', attempts = attempts + 1, progress = NULL,
+         started_at = ?1, heartbeat_at = ?1, lease_until = ?5, updated_at = ?1
+       WHERE id = ?2 AND ${claimable("?3", "?4", "?1")}`,
+    )
+      .bind(now, row.id, staleBefore(), MAX_ATTEMPTS, leaseEnd())
+      .run();
+    if ((claimed.meta.changes ?? 0) > 0) return { ...row, status: "running", attempts: row.attempts + 1 };
+  }
+  return undefined;
+};
+
+/** The job, if the coworker still holds it: running under a lease that has not run out. */
+export const heldJob = async (env: JobStore, id: string): Promise<JobRow | undefined> =>
+  (await env.DB.prepare(
+    `SELECT * FROM jobs WHERE id = ? AND status = 'running' AND lease_until > ?`,
+  )
+    .bind(id, nowIso())
+    .first<JobRow>()) ?? undefined;
+
+/** Progress from the coworker: stored like the runner's, and it extends the lease. */
+export const leaseProgress = async (env: JobStore, id: string, progress: unknown): Promise<void> => {
+  await env.DB.prepare(
+    `UPDATE jobs SET progress = ?, heartbeat_at = ?, lease_until = ? WHERE id = ? AND status = 'running'`,
+  )
+    .bind(JSON.stringify(progress), nowIso(), leaseEnd(), id)
+    .run();
 };

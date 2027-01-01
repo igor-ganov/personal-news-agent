@@ -5,6 +5,8 @@ import { pruneExpired } from "./db.js";
 import { allowedOrigins, type Env } from "./env.js";
 import { failStuckJobs, pruneJobs } from "./jobs/db.js";
 import { runPending } from "./jobs/runner.js";
+import { findPoster } from "@pna/agent";
+import { coworkerApp } from "./coworker/route.js";
 import { authRoutes } from "./routes/auth.js";
 import { enrollRoutes } from "./routes/enroll.js";
 import { jobRoutes } from "./routes/jobs.js";
@@ -103,6 +105,15 @@ app.route("/state", stateRoutes);
 app.route("/jobs", jobRoutes);
 app.route("/provider-key", providerRoutes);
 app.route("/suggest", suggestRoutes);
+
+/** The coworker's MCP endpoint; built per request because its keys live in the env. */
+app.all("/mcp", (c) =>
+  coworkerApp({
+    store: c.env,
+    keys: [c.env.COWORKER_KEY ?? "", c.env.COWORKER_KEY_PREVIOUS ?? ""],
+    findPoster: findPoster((input, init) => fetch(input, init)),
+  }).fetch(new Request(new URL("/", c.req.url), c.req.raw)),
+);
 
 app.notFound((c) => c.json({ code: "not_found", message: "Нет такого маршрута" }, 404));
 
