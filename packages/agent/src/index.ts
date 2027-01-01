@@ -29,6 +29,7 @@ export * from "./anthropic/provider.js";
 
 export * from "./mock/provider.js";
 export * from "./jobs/contract.js";
+export * from "./calls/job-calls.js";
 export * from "./delegating.js";
 export * from "./progress/watch.js";
 export * from "./posters/poster.js";

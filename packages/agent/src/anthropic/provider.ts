@@ -1,40 +1,18 @@
-import { err, flatMapResult, mapResult, ok, type DigestPeriod, type Setup } from "@pna/core";
+import { err, flatMapResult, mapResult, ok, type Setup } from "@pna/core";
 import type {
-  BuildDigestInput,
-  BuildQuizInput,
-  ContentProvider,
-  DiscoverSourcesInput,
-  DraftProgramInput,
   GenerationOptions,
   ProviderError,
   ProviderResult,
   SetupInput,
   SuggestInput,
-  WriteLessonInput,
+  ContentProvider,
 } from "../ports/content-provider.js";
-import { lastHeading, lastString } from "../progress/watch.js";
+import { jobCallFor } from "../calls/job-calls.js";
+import type { AgentJobInputs, AgentJobKind, AgentJobResults } from "../jobs/contract.js";
 import { suggestPrompt, suggestSystem, SUGGEST_TOOL } from "../prompts/suggest.js";
 import { suggestSchema, toSuggestions } from "../schemas/suggest.js";
 import { setupPrompt, setupSystem, SETUP_TOOL } from "../prompts/setup.js";
 import { SETUP_SCHEMAS, toSetup } from "../schemas/setup.js";
-import { digestPrompt, digestSystem, DIGEST_TOOL } from "../prompts/digest.js";
-import { lessonPrompt, lessonSystem, LESSON_TOOL } from "../prompts/lesson.js";
-import { programPrompt, programSystem, PROGRAM_TOOL } from "../prompts/program.js";
-import { quizPrompt, quizSystem, QUIZ_TOOL } from "../prompts/quiz.js";
-import {
-  discoverSourcesPrompt,
-  discoverSourcesSystem,
-  DISCOVER_SOURCES_TOOL,
-} from "../prompts/sources.js";
-import { digestSchema, toDigestDraft } from "../schemas/digest.js";
-import {
-  lessonContentSchema,
-  toLessonContentDraft,
-  type LessonContentPayload,
-} from "../schemas/lesson.js";
-import { programDraftSchema, toProgramDraft, type ProgramPayload } from "../schemas/program.js";
-import { quizSchema, toQuizDraft } from "../schemas/quiz.js";
-import { discoverSourcesSchema, toSourceCandidates } from "../schemas/sources.js";
 import { sdkErrorMapper, structuralErrorMapper, type ErrorMapper } from "./errors.js";
 import { DEFAULT_MODEL } from "./models.js";
 import { loadAnthropicSdk } from "./sdk.js";
@@ -61,9 +39,6 @@ const UNREADABLE_SETUP: ProviderError = {
   kind: "invalid-output",
   message: "Не получилось разобрать предложенные настройки",
 };
-
-/** How hard each kind of call should search. Longer windows warrant more digging. */
-const DIGEST_SEARCHES: Record<DigestPeriod, number> = { day: 8, week: 12, month: 16, year: 20 };
 
 interface Runtime {
   readonly client: MessagesClient;
@@ -93,101 +68,27 @@ const buildProvider = (resolve: RuntimeResolver, options: ProviderOptions): Cont
     };
   };
 
+  /** The job kinds run straight from the shared call table, the same one the coworker is briefed from. */
+  const runJobCall = async <K extends AgentJobKind>(
+    kind: K,
+    input: AgentJobInputs[K],
+    options?: GenerationOptions,
+  ): Promise<ProviderResult<AgentJobResults[K]>> => {
+    const { client, config } = await runner();
+    const spec = jobCallFor(kind);
+    const result = await runStructured(client, config, spec.call(input), options?.onProgress);
+    return mapResult(result, (payload) => spec.toResult(payload, input));
+  };
+
   return {
     id: "anthropic",
 
-    async discoverSources(input: DiscoverSourcesInput, options?: GenerationOptions) {
-      const { client, config } = await runner();
-      const result = await runStructured(client, config, {
-        readItem: lastString("title"),
-        system: discoverSourcesSystem(),
-        prompt: discoverSourcesPrompt(input),
-        toolName: DISCOVER_SOURCES_TOOL,
-        toolDescription: "Report the sources found for this topic.",
-        schema: discoverSourcesSchema,
-        maxTokens: 8000,
-        maxSearches: 8,
-        blockedDomains: input.blockedHosts,
-        effort: "medium",
-      }, options?.onProgress);
-      return mapResult(result, toSourceCandidates);
-    },
-
-    async buildDigest(input: BuildDigestInput, options?: GenerationOptions) {
-      const { client, config } = await runner();
-      const result = await runStructured(client, config, {
-        readItem: lastString("title"),
-        system: digestSystem(input.period),
-        prompt: digestPrompt(input),
-        toolName: DIGEST_TOOL,
-        toolDescription: "Report the digest for the requested window.",
-        schema: digestSchema,
-        // Every item now carries a whole article, not a paragraph.
-        maxTokens: 32000,
-        maxSearches: DIGEST_SEARCHES[input.period] ?? 8,
-        // One full read per item it is likely to keep.
-        maxFetches: DIGEST_SEARCHES[input.period] ?? 8,
-        blockedDomains: input.blockedHosts,
-        effort: "high",
-      }, options?.onProgress);
-      return mapResult(result, toDigestDraft);
-    },
-
-    async draftProgram(input: DraftProgramInput, options?: GenerationOptions) {
-      const { client, config } = await runner();
-      const result = await runStructured(client, config, {
-        readItem: lastString("title"),
-        system: programSystem(input.continuation),
-        prompt: programPrompt(input),
-        toolName: PROGRAM_TOOL,
-        toolDescription: "Report the study program.",
-        schema: programDraftSchema,
-        maxTokens: 12000,
-        maxSearches: 5,
-        blockedDomains: [],
-        effort: "high",
-      }, options?.onProgress);
-      return mapResult(result, (payload: ProgramPayload) =>
-        toProgramDraft(payload, input.minutesPerSession),
-      );
-    },
-
-    async writeLesson(input: WriteLessonInput, options?: GenerationOptions) {
-      const { client, config } = await runner();
-      const result = await runStructured(client, config, {
-        readItem: lastHeading,
-        system: lessonSystem(),
-        prompt: lessonPrompt(input),
-        toolName: LESSON_TOOL,
-        toolDescription: "Report the finished lecture.",
-        schema: lessonContentSchema,
-        maxTokens: 16000,
-        maxSearches: 10,
-        blockedDomains: input.blockedHosts,
-        effort: "xhigh",
-      }, options?.onProgress);
-      return mapResult(result, (payload: LessonContentPayload) =>
-        toLessonContentDraft(payload, input.priorMaterial),
-      );
-    },
-
-    async buildQuiz(input: BuildQuizInput, options?: GenerationOptions) {
-      const { client, config } = await runner();
-      const result = await runStructured(client, config, {
-        readItem: lastString("prompt"),
-        system: quizSystem(),
-        prompt: quizPrompt(input),
-        toolName: QUIZ_TOOL,
-        toolDescription: "Report the self-check questions.",
-        schema: quizSchema,
-        maxTokens: 8000,
-        // The lecture is already in the prompt; searching again adds nothing.
-        maxSearches: 0,
-        blockedDomains: [],
-        effort: "medium",
-      }, options?.onProgress);
-      return mapResult(result, toQuizDraft);
-    },
+    discoverSources: async (input, options) =>
+      mapResult(await runJobCall("sources", input, options), (found) => [...found]),
+    buildDigest: (input, options) => runJobCall("digest", input, options),
+    draftProgram: (input, options) => runJobCall("program", input, options),
+    writeLesson: (input, options) => runJobCall("lesson", input, options),
+    buildQuiz: (input, options) => runJobCall("quiz", input, options),
 
     async suggest(input: SuggestInput) {
       const { client, config } = await runner();

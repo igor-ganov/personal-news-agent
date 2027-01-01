@@ -89,7 +89,8 @@ const withPoster = async (item: DigestItem, find: PosterFinder): Promise<DigestI
   return imageUrl ? { ...item, imageUrl } : item;
 };
 
-const attach = async (draft: DigestDraft, find: PosterFinder): Promise<DigestDraft> => ({
+/** Gives every item of a finished digest the picture of the page it retells. */
+export const attachPosters = async (draft: DigestDraft, find: PosterFinder): Promise<DigestDraft> => ({
   ...draft,
   sections: await Promise.all(
     draft.sections.map(async (section) => ({
@@ -108,6 +109,6 @@ export const withPosters = (provider: ContentProvider, find: PosterFinder): Cont
   ...provider,
   async buildDigest(input, options) {
     const result = await provider.buildDigest(input, options);
-    return result.ok ? ok(await attach(result.value, find)) : result;
+    return result.ok ? ok(await attachPosters(result.value, find)) : result;
   },
 });
