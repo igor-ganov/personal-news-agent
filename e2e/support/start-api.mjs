@@ -42,6 +42,8 @@ const server = wrangler([
   // Generation runs offline, and the cron that runs it fires when a spec asks.
   "--var", "GENERATOR:mock",
   "--var", "JOBS_PER_TICK:100",
+  // The specs act as the coworker over /mcp with this key.
+  "--var", "COWORKER_KEY:e2e-coworker-key",
   "--test-scheduled",
 ]);
 const stop = () => server.kill();

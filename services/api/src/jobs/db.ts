@@ -260,10 +260,13 @@ export const deleteJob = async (env: JobStore, accountId: string, id: string): P
   await env.DB.prepare("DELETE FROM jobs WHERE id = ? AND account_id = ?").bind(id, accountId).run();
 };
 
-/** Jobs that nobody is running: queued, or claimed by an invocation that died. */
+/**
+ * Jobs that nobody is running: queued, or claimed by an invocation that died.
+ * Feed runs need web research only the coworker does, so the cron never takes them.
+ */
 export const pendingJobs = async (env: JobStore, limit = 10): Promise<JobRow[]> => {
   const { results } = await env.DB.prepare(
-    `SELECT * FROM jobs WHERE ${claimable("?1", "?2", "?4")} ORDER BY created_at LIMIT ?3`,
+    `SELECT * FROM jobs WHERE ${claimable("?1", "?2", "?4")} AND kind <> 'feed' ORDER BY created_at LIMIT ?3`,
   )
     .bind(staleBefore(), MAX_ATTEMPTS, limit, nowIso())
     .all<JobRow>();

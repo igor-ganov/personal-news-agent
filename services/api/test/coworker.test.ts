@@ -213,3 +213,15 @@ describe("engine switch", () => {
   });
 });
 
+
+describe("cron runner and feed jobs", () => {
+  it("leaves feed jobs to the coworker", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+    const db = createTestDatabase();
+    queue(db, "feed", "feed", {}, NOW);
+    queue(db, "j1", "digest", digestInput, NOW + 1);
+    expect((await pendingJobs(db)).map((row) => row.id)).toEqual(["j1"]);
+    vi.useRealTimers();
+  });
+});
