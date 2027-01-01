@@ -6,12 +6,19 @@ name: API
 on:
   push:
     paths:
+      # The Worker is bundled from these workspace packages too.
       - "services/api/**"
+      - "packages/core/**"
+      - "packages/agent/**"
+      - "packages/auth/**"
       - ".github/workflows/api.yml"
       - "pnpm-lock.yaml"
   pull_request:
     paths:
       - "services/api/**"
+      - "packages/core/**"
+      - "packages/agent/**"
+      - "packages/auth/**"
       - ".github/workflows/api.yml"
   workflow_dispatch:
 
