@@ -202,4 +202,20 @@ describe("the feed", () => {
     expect(parseRoute(routeHref(route))).toEqual(route);
     expect(parseRoute("#/f")).toEqual(HOME);
   });
+
+  it("keeps the year recaps and one topic's recap at their own addresses", () => {
+    expect(parseRoute("#/recaps")).toEqual({ name: "recaps" });
+    expect(routeHref({ name: "recaps" })).toBe("#/recaps");
+    const route = { name: "recap", topicId: "topic 1", year: 2026 } as const;
+    expect(routeHref(route)).toBe("#/recaps/topic%201/2026");
+    expect(parseRoute(routeHref(route))).toEqual(route);
+  });
+
+  it("falls back to the recap list for a recap address it cannot read", () => {
+    expect(parseRoute("#/recaps/topic_1")).toEqual({ name: "recaps" });
+    expect(parseRoute("#/recaps/topic_1/last-year")).toEqual({ name: "recaps" });
+    expect(parseRoute("#/recaps/%E0/2026")).toEqual({ name: "recaps" });
+    const odd = { name: "recap", topicId: "a/b %c", year: 2026 } as const;
+    expect(parseRoute(routeHref(odd))).toEqual(odd);
+  });
 });

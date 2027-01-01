@@ -7,11 +7,14 @@ export * from "./ports/jobs.js";
 export * from "./adapters/remote-jobs.js";
 export * from "./ports/feed.js";
 export * from "./adapters/remote-feed.js";
+export * from "./ports/recaps.js";
+export * from "./adapters/remote-recaps.js";
 export * from "./container.js";
 
 export * from "./usecases/jobs.js";
 export * from "./usecases/sync.js";
 export * from "./usecases/feed.js";
+export * from "./usecases/recaps.js";
 
 export * from "./usecases/topics.js";
 export * from "./usecases/sources.js";

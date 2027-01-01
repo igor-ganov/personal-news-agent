@@ -128,6 +128,9 @@ export class PnaHomeScreen extends ConnectedElement {
     const profile = feedProfile(state.topics);
     return html`
       <pna-app-bar heading="Лента">
+        <ui-button slot="actions" variant="ghost" size="sm" @click=${() => navigate(routeHref({ name: "recaps" }))}
+          >Итоги года</ui-button
+        >
         <ui-button slot="actions" variant="ghost" size="sm" @click=${() => navigate(routeHref({ name: "topics" }))}
           >Темы</ui-button
         >

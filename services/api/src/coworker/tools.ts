@@ -22,6 +22,8 @@ export interface JobHandler {
   readonly brief: (row: JobRow) => Record<string, unknown> | undefined;
   /** The result to store, or the list of problems to send back. */
   readonly accept: (row: JobRow, payload: unknown) => Promise<{ ok: true; value: unknown } | { ok: false; problems: string }>;
+  /** Runs once the job ended, accepted or failed, e.g. to queue the work that follows it. */
+  readonly done?: (row: JobRow) => Promise<void>;
 }
 
 export interface ToolDeps {
@@ -81,10 +83,15 @@ const NEXT_JOB: CoworkerTool = {
   name: "next_job",
   description:
     "Claims the next queued job and returns its instructions, the JSON Schema its result must match and the search budget. " +
-    "You hold the job for 45 minutes; report_progress extends that. Returns no job when the queue is empty: then stop.",
-  inputSchema: { type: "object", properties: {}, additionalProperties: false },
-  run: async (deps) => {
-    const row = await claimNextForCoworker(deps.store);
+    "You hold the job for 45 minutes; report_progress extends that. Returns no job when the queue is empty: then stop. " +
+    "Feed jobs come first; pass kind (e.g. \"recap\") to take only jobs of that kind.",
+  inputSchema: {
+    type: "object",
+    properties: { kind: { type: "string", description: "Take only jobs of this kind, e.g. \"feed\" or \"recap\"." } },
+    additionalProperties: false,
+  },
+  run: async (deps, args) => {
+    const row = await claimNextForCoworker(deps.store, stringArg(args, "kind") || undefined);
     if (!row) return json({ message: "No jobs are waiting. Stop here." });
     const brief = handlerOf(deps, row.kind).brief(row);
     if (!brief) {
@@ -132,6 +139,7 @@ const SUBMIT_RESULT: CoworkerTool = {
       return refuse(`Refused. Fix every problem and submit again: ${accepted.problems}`);
     }
     await completeJob(deps.store, row.id, accepted.value);
+    await handlerOf(deps, row.kind).done?.(row);
     return json({ ok: true, message: "Accepted. Call next_job for more work." });
   },
 };
@@ -149,6 +157,7 @@ const FAIL_JOB: CoworkerTool = {
     const row = await heldJob(deps.store, stringArg(args, "job_id"));
     if (!row) return refuse("You do not hold this job. Call next_job.");
     await failJob(deps.store, row.id, { kind: "coworker", message: stringArg(args, "reason").slice(0, 500) || "Коворкер не смог выполнить задание" }, false);
+    await handlerOf(deps, row.kind).done?.(row);
     return json({ ok: true });
   },
 };

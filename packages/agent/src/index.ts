@@ -31,6 +31,7 @@ export * from "./mock/provider.js";
 export * from "./jobs/contract.js";
 export * from "./calls/job-calls.js";
 export * from "./feed/feed-job.js";
+export * from "./recap/recap-job.js";
 export * from "./delegating.js";
 export * from "./progress/watch.js";
 export * from "./posters/poster.js";

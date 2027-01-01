@@ -16,6 +16,9 @@ export const SUGGEST = `${API}/suggest`;
 
 /** The feed the server builds, the profile it is built from, and orders for a run. */
 export const FEED = `${API}/feed`;
+/** The year recaps of the account. */
+export const RECAPS = `${API}/recaps`;
+
 /** An order for a feed run now. */
 export const FEED_REFRESH = /^POST .*\/feed\/refresh$/;
 

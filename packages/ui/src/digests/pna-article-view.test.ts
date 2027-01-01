@@ -129,3 +129,34 @@ describe("pna-article-view — no picture, no empty frame", () => {
     expect(query(element, ".byline")?.textContent).toBe("2 источника · 1 янв.");
   });
 });
+
+describe("pna-article-view — a year recap", () => {
+  const recap = async () => {
+    const element = new PnaArticleView();
+    element.item = { ...item, url: "", imageUrl: undefined };
+    element.timeline = [
+      { label: "Март", text: "Порт открыл терминал" },
+      { label: "Ноябрь", text: "Выборы" },
+    ];
+    element.sources = [{ title: "Il Secolo XIX · 3 мар.", url: "https://www.ilsecoloxix.it/a" }];
+    element.sourcesHeading = "Источники";
+    return mount(element);
+  };
+
+  it("lays the year out month by month, as a named ordered list", async () => {
+    const element = await recap();
+    const section = query(element, "section.timeline");
+    const heading = query(element, `#${section?.getAttribute("aria-labelledby")}`);
+    expect(heading?.textContent).toBe("Год по месяцам");
+    expect(queryAll(element, "section.timeline ol > li").map((li) => li.textContent?.replace(/\s+/g, " ").trim())).toEqual([
+      "Март Порт открыл терминал",
+      "Ноябрь Выборы",
+    ]);
+  });
+
+  it("names its sources as the caller says, and has no timeline when none is given", async () => {
+    expect(query(await recap(), "section.sources h2")?.textContent).toBe("Источники");
+    unmountAll();
+    expect(query(await view(), "section.timeline")).toBeNull();
+  });
+});

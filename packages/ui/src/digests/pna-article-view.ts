@@ -5,6 +5,12 @@ import { baseCss } from "../styles/tokens.js";
 import { kicker } from "./pna-digest-view.js";
 import "../components/ui-poster.js";
 
+/** One stretch of a timeline: its label (a month) and what happened in it. */
+export interface TimelineEntry {
+  readonly label: string;
+  readonly text: string;
+}
+
 /** How each kind of block reads; the first paragraph is the lead. */
 const renderBlock = (block: ArticleBlock, lead: boolean): TemplateResult => {
   switch (block.kind) {
@@ -46,6 +52,8 @@ export class PnaArticleView extends LitElement {
     buildsOn: { type: Array },
     sources: { type: Array },
     byline: { type: String },
+    timeline: { type: Array },
+    sourcesHeading: { type: String },
   };
 
   declare item: DigestItem;
@@ -59,6 +67,10 @@ export class PnaArticleView extends LitElement {
   declare sources: readonly FeedSource[];
   /** The line above the title; "" means source, date and reading time of the item. */
   declare byline: string;
+  /** A year recap's months, shown after the body; empty shows nothing. */
+  declare timeline: readonly TimelineEntry[];
+  /** The heading over the sources. */
+  declare sourcesHeading: string;
 
   constructor() {
     super();
@@ -67,6 +79,8 @@ export class PnaArticleView extends LitElement {
     this.buildsOn = [];
     this.sources = [];
     this.byline = "";
+    this.timeline = [];
+    this.sourcesHeading = "Источники подборки";
   }
 
   static override styles = [
@@ -93,6 +107,7 @@ export class PnaArticleView extends LitElement {
       }
 
       h1 {
+        outline: none;
         margin: 0 0 var(--pna-gap-sm);
         font-size: 1.55rem;
         line-height: 1.2;
@@ -223,6 +238,37 @@ export class PnaArticleView extends LitElement {
         color: var(--pna-text-dim);
       }
 
+      section.timeline h2 {
+        margin: 1.6em 0 0.6em;
+        font-size: 1.1rem;
+      }
+
+      section.timeline ol {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        border-left: 2px solid var(--pna-line);
+      }
+
+      section.timeline li {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        padding: 0 0 var(--pna-gap) var(--pna-gap);
+        font-size: 1.05rem;
+        line-height: 1.55;
+      }
+
+      section.timeline li:last-child {
+        padding-bottom: 0;
+      }
+
+      section.timeline .month {
+        font-family: var(--pna-hand);
+        font-size: 1.15rem;
+        line-height: 1.2;
+      }
+
       section.sources h2 {
         margin: 1.6em 0 0.4em;
         font-size: 1.1rem;
@@ -260,6 +306,12 @@ export class PnaArticleView extends LitElement {
     `,
   ];
 
+  /** Moves focus to the article's title, so a screen reader starts there. */
+  async focusTitle(): Promise<void> {
+    await this.updateComplete;
+    this.renderRoot.querySelector<HTMLElement>("h1")?.focus({ preventScroll: true });
+  }
+
   /* The wording is the app's UI copy, Russian by design. */
   private renderLearning(): TemplateResult | typeof nothing {
     const line = (what: string, values: readonly string[]): TemplateResult | typeof nothing =>
@@ -269,10 +321,21 @@ export class PnaArticleView extends LitElement {
       : nothing;
   }
 
+  private renderTimeline(): TemplateResult | typeof nothing {
+    return this.timeline.length > 0
+      ? html`<section class="timeline" aria-labelledby="timeline-heading">
+          <h2 id="timeline-heading">Год по месяцам</h2>
+          <ol>
+            ${this.timeline.map((entry) => html`<li><span class="month">${entry.label}</span> <span>${entry.text}</span></li>`)}
+          </ol>
+        </section>`
+      : nothing;
+  }
+
   private renderSources(): TemplateResult | typeof nothing {
     return this.sources.length > 0
       ? html`<section class="sources" aria-labelledby="sources-heading">
-          <h2 id="sources-heading">Источники подборки</h2>
+          <h2 id="sources-heading">${this.sourcesHeading}</h2>
           <ul>
             ${this.sources.map(
               (source) =>
@@ -295,7 +358,7 @@ export class PnaArticleView extends LitElement {
       ${item.imageUrl ? html`<ui-poster src=${item.imageUrl} label=${item.sourceTitle}></ui-poster>` : nothing}
       ${this.kind ? html`<p class="kind">${this.kind}</p>` : nothing}
       <p class="byline">${this.byline || kicker(item)}</p>
-      <h1>${item.title}</h1>
+      <h1 tabindex="-1">${item.title}</h1>
       ${item.summary ? html`<p class="standfirst">${item.summary}</p>` : nothing}
       ${item.relevance
         ? html`<aside class="why"><span class="tag">Почему это вам</span>${item.relevance}</aside>`
@@ -304,7 +367,7 @@ export class PnaArticleView extends LitElement {
       ${blocks.length > 0
         ? html`<div class="body">${blocks.map((block, i) => renderBlock(block, i === lead))}</div>`
         : html`<p class="missing">Полный текст появится в выпусках, собранных после обновления.</p>`}
-      ${this.renderSources()}
+      ${this.renderTimeline()} ${this.renderSources()}
       ${item.url
         ? html`<a class="source" href=${item.url} target="_blank" rel="noopener noreferrer"
             >Открыть первоисточник${item.sourceTitle ? ` · ${item.sourceTitle}` : ""}</a

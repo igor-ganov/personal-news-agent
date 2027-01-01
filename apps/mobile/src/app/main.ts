@@ -17,6 +17,7 @@ import {
 import {
   createAuthClient,
   createFeedClient,
+  createRecapClient,
   createJobsClient,
   createSessionStore,
   createTransport,
@@ -172,6 +173,7 @@ const authWiring = (kv: ReturnType<typeof platformStore>): AuthWiring | null => 
     sessions: createSessionStore(kv),
     jobs: createJobsClient(transport),
     feed: createFeedClient(transport),
+    recaps: createRecapClient(transport),
   };
 };
 

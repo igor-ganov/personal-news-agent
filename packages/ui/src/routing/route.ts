@@ -61,7 +61,11 @@ export type Route =
   /** One item of a digest, by its place in the whole digest. */
   | { readonly name: "article"; readonly digestId: DigestId; readonly index: number }
   | { readonly name: "settings" }
-  | { readonly name: "account" };
+  | { readonly name: "account" }
+  /** The year recaps of every topic (RA-2). */
+  | { readonly name: "recaps" }
+  /** One topic's recap of a year, read in full (RA-3). */
+  | { readonly name: "recap"; readonly topicId: string; readonly year: number };
 
 export const HOME: Route = { name: "feed", kind: "all" };
 
@@ -109,6 +113,19 @@ const closedOf = (query: string): readonly TopicId[] =>
     .split(",")
     .filter((part) => part.length > 0)
     .map((part) => decodeURIComponent(part) as TopicId);
+
+const RECAPS: Route = { name: "recaps" };
+
+/** `#/recaps/<topicId>/<year>`; anything unreadable is the list. */
+const recapRoute = (topicId: string | undefined, year: string | undefined): Route => {
+  if (!topicId || !year || !/^\d{4}$/.test(year)) return RECAPS;
+  try {
+    return { name: "recap", topicId: decodeURIComponent(topicId), year: Number(year) };
+  } catch {
+    // A broken escape in a typed or pasted address: the list, not a crash.
+    return RECAPS;
+  }
+};
 
 const topicsRoute = (query: string): Route => {
   const closed = closedOf(query);
@@ -179,6 +196,8 @@ export const parseRoute = (hash: string): Route => {
       return { name: "settings" };
     case "account":
       return { name: "account" };
+    case "recaps":
+      return recapRoute(id, rest[0]);
     default:
       return HOME;
   }
@@ -224,6 +243,10 @@ export const routeHref = (route: Route): string => {
       return "#/settings";
     case "account":
       return "#/account";
+    case "recaps":
+      return "#/recaps";
+    case "recap":
+      return `#/recaps/${encodeURIComponent(route.topicId)}/${route.year}`;
   }
 };
 

@@ -8,6 +8,8 @@ import "./pna-feed-screen.js";
 import "./pna-home-screen.js";
 import "./pna-lesson-screen.js";
 import "./pna-program-screen.js";
+import "./pna-recap-screen.js";
+import "./pna-recaps-screen.js";
 import "./pna-settings-screen.js";
 import "./pna-topic-screen.js";
 import "./pna-topics-screen.js";
@@ -97,6 +99,10 @@ export class PnaApp extends LitElement {
         return html`<pna-settings-screen></pna-settings-screen>`;
       case "account":
         return html`<pna-account-screen></pna-account-screen>`;
+      case "recaps":
+        return html`<pna-recaps-screen></pna-recaps-screen>`;
+      case "recap":
+        return html`<pna-recap-screen .topicId=${this._route.topicId} .year=${this._route.year}></pna-recap-screen>`;
     }
   }
 

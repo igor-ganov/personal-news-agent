@@ -9,6 +9,8 @@ export interface FeedRouteDeps {
   /** The signed-in account behind a bearer token, if any. */
   readonly accountOf: (token: string) => Promise<string | undefined>;
   readonly everyHours: number;
+  /** Other work that follows from new interests (the year recaps); its failure never refuses the profile. */
+  readonly afterProfile?: (accountId: string) => Promise<void>;
 }
 
 const bearer = (header: string | undefined): string => (header?.startsWith("Bearer ") ? header.slice(7) : "");
@@ -37,6 +39,7 @@ export const feedApp = (deps: FeedRouteDeps): Hono<Env> => {
     await saveProfile(deps.store, c.get("accountId"), parsed.data);
     // A first profile should not wait for the hourly tick to get a feed.
     await queueFeed(deps.store, c.get("accountId"), { force: false, everyHours: deps.everyHours });
+    await deps.afterProfile?.(c.get("accountId")).catch(() => undefined);
     return c.json({ status: await feedStatus(deps.store, c.get("accountId"), deps.everyHours) });
   });
 

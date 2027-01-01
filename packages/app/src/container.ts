@@ -12,6 +12,7 @@ import {
   type AuthClient,
   type FeedClient,
   type JobsClient,
+  type RecapClient,
   type SessionStore,
 } from "@pna/auth";
 import {
@@ -27,8 +28,10 @@ import {
 import { createSecretStore } from "@pna/storage";
 import { createRemoteFeed } from "./adapters/remote-feed.js";
 import { createRemoteJobs } from "./adapters/remote-jobs.js";
+import { createRemoteRecaps } from "./adapters/remote-recaps.js";
 import type { FeedGateway } from "./ports/feed.js";
 import type { JobsGateway } from "./ports/jobs.js";
+import type { RecapGateway } from "./ports/recaps.js";
 import { createStore, type Store } from "./store.js";
 import { createTaskTracker, type TaskTracker } from "./tasks.js";
 import { createAccountService, type AccountService } from "./usecases/account.js";
@@ -53,6 +56,8 @@ export interface AppDeps {
   readonly jobs: JobsGateway | null;
   /** The feed the server builds; absent without an account API. */
   readonly feed?: FeedGateway;
+  /** The year recaps the server writes; absent without an account API. */
+  readonly recaps?: RecapGateway;
 }
 
 export interface AppContext {
@@ -70,6 +75,8 @@ export interface AuthWiring {
   readonly jobs?: JobsClient;
   /** The feed half of the same API. */
   readonly feed?: FeedClient;
+  /** The year recaps half of the same API. */
+  readonly recaps?: RecapClient;
 }
 
 export interface BootstrapOptions {
@@ -144,6 +151,8 @@ export const bootstrap = async (options: BootstrapOptions): Promise<Bootstrapped
 
   const feed = account && options.auth?.feed ? createRemoteFeed(options.auth.feed, account) : undefined;
 
+  const recaps = account && options.auth?.recaps ? createRemoteRecaps(options.auth.recaps, account) : undefined;
+
   const context: AppContext = {
     store,
     deps: {
@@ -156,6 +165,7 @@ export const bootstrap = async (options: BootstrapOptions): Promise<Bootstrapped
       account,
       jobs,
       ...(feed ? { feed } : {}),
+      ...(recaps ? { recaps } : {}),
     },
   };
 

@@ -9,11 +9,14 @@ export class PnaAppBar extends LitElement {
     heading: { type: String },
     subtitle: { type: String },
     canGoBack: { type: Boolean },
+    headingLevel: { type: Number },
   };
 
   declare heading: string;
   declare subtitle: string;
   declare canGoBack: boolean;
+  /** 1 by default; 0 makes the title plain text, for a reading screen whose article carries the page's h1. */
+  declare headingLevel: 0 | 1;
 
   private readonly seed = nextSeed();
 
@@ -22,6 +25,13 @@ export class PnaAppBar extends LitElement {
     this.heading = "";
     this.subtitle = "";
     this.canGoBack = false;
+    this.headingLevel = 1;
+  }
+
+  /** Moves focus to the screen's title, so a screen reader starts reading the new screen there. */
+  async focusHeading(): Promise<void> {
+    await this.updateComplete;
+    this.renderRoot.querySelector<HTMLElement>(".title")?.focus({ preventScroll: true });
   }
 
   static override styles = [
@@ -76,7 +86,8 @@ export class PnaAppBar extends LitElement {
         }
       }
 
-      h1 {
+      .title {
+        outline: none;
         margin: 0;
         font-size: 1.05rem;
         font-weight: 600;
@@ -101,7 +112,9 @@ export class PnaAppBar extends LitElement {
             </button>`
           : null}
         <div class="grow">
-          <h1 class="truncate">${this.heading}</h1>
+          ${this.headingLevel === 0
+            ? html`<div class="title truncate" tabindex="-1">${this.heading}</div>`
+            : html`<h1 class="title truncate" tabindex="-1">${this.heading}</h1>`}
           ${this.subtitle ? html`<div class="subtitle truncate">${this.subtitle}</div>` : null}
         </div>
         <slot name="actions"></slot>

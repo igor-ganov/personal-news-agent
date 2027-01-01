@@ -262,11 +262,11 @@ export const deleteJob = async (env: JobStore, accountId: string, id: string): P
 
 /**
  * Jobs that nobody is running: queued, or claimed by an invocation that died.
- * Feed runs need web research only the coworker does, so the cron never takes them.
+ * Feed runs and year recaps need web research only the coworker does, so the cron never takes them.
  */
 export const pendingJobs = async (env: JobStore, limit = 10): Promise<JobRow[]> => {
   const { results } = await env.DB.prepare(
-    `SELECT * FROM jobs WHERE ${claimable("?1", "?2", "?4")} AND kind <> 'feed' ORDER BY created_at LIMIT ?3`,
+    `SELECT * FROM jobs WHERE ${claimable("?1", "?2", "?4")} AND kind NOT IN ('feed','recap') ORDER BY created_at LIMIT ?3`,
   )
     .bind(staleBefore(), MAX_ATTEMPTS, limit, nowIso())
     .all<JobRow>();
@@ -370,16 +370,18 @@ const leaseEnd = (): string => new Date(Date.now() + LEASE_MS).toISOString();
 
 /**
  * Claims the next job for the coworker: feed jobs first (the owner opens the
- * app to read the feed), then the oldest. Two coworker sessions racing for one
- * row both run the UPDATE; only the one that changed it gets the job.
+ * app to read the feed), year recaps last (long reads nobody waits on), the
+ * oldest first within each; given a kind, only jobs of that kind.
+ * Two coworker sessions racing for one row both run the UPDATE; only the one
+ * that changed it gets the job.
  */
-export const claimNextForCoworker = async (env: JobStore): Promise<JobRow | undefined> => {
+export const claimNextForCoworker = async (env: JobStore, kind?: string): Promise<JobRow | undefined> => {
   const now = nowIso();
   const { results } = await env.DB.prepare(
-    `SELECT * FROM jobs WHERE ${claimable("?1", "?2", "?3")}
-     ORDER BY (kind = 'feed') DESC, created_at LIMIT 5`,
+    `SELECT * FROM jobs WHERE ${claimable("?1", "?2", "?3")} AND (?4 IS NULL OR kind = ?4)
+     ORDER BY CASE kind WHEN 'feed' THEN 0 WHEN 'recap' THEN 2 ELSE 1 END, created_at LIMIT 5`,
   )
-    .bind(staleBefore(), MAX_ATTEMPTS, now)
+    .bind(staleBefore(), MAX_ATTEMPTS, now, kind ?? null)
     .all<JobRow>();
   for (const row of results ?? []) {
     const claimed = await env.DB.prepare(

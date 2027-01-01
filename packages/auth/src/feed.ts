@@ -172,3 +172,6 @@ export const createFeedClient = (transport: Transport, now: () => Instant = syst
     },
   };
 };
+
+/** Article blocks from untrusted JSON; a block of unknown kind is dropped. Shared with the recaps. */
+export const readArticleBlocks = (value: unknown): readonly ArticleBlock[] => list(value, readBlock);

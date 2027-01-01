@@ -24,7 +24,7 @@ interface Entry {
   readonly title: string;
 }
 
-const toolCall = async (api: Api, name: string, args: Readonly<Record<string, unknown>>): Promise<{ text: string; isError: boolean }> => {
+export const toolCall = async (api: Api, name: string, args: Readonly<Record<string, unknown>>): Promise<{ text: string; isError: boolean }> => {
   const answer = await api.post(`${API}/mcp`, {
     headers: { Authorization: `Bearer ${KEY}`, Accept: "application/json, text/event-stream" },
     json: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } },
@@ -96,11 +96,19 @@ const ownFeedSize = async (api: Api, token: string): Promise<number> => {
 
 /** Claims the next job, which must be a feed job while ours waits, and answers it. */
 const serveOne = async (api: Api): Promise<void> => {
-  const claimed = await toolCall(api, "next_job", {});
+  // Only feed jobs: every signed-in spec also has a recap job waiting, which is not ours to take here.
+  const claimed = await toolCall(api, "next_job", { kind: "feed" });
   const { job } = JSON.parse(claimed.text);
   ensure.equal(job?.kind, "feed", "a feed job comes first while one waits");
   const submitted = await toolCall(api, "submit_result", { job_id: job.id, result: feedResult(job, Date.now()) });
   ensure.equal(submitted.isError, false, `the feed result was accepted: ${submitted.text}`);
+};
+
+/** The signed-in account's session token, as the app keeps it. */
+export const sessionToken = async (app: App): Promise<string> => {
+  const token = await app.run((key) => String(JSON.parse(globalThis.localStorage.getItem(key) ?? "{}").token ?? ""), SESSION_KEY);
+  ensure.differ(token, "", "the session token");
+  return token;
 };
 
 /**
@@ -109,8 +117,7 @@ const serveOne = async (api: Api): Promise<void> => {
  * would; only feed jobs are ever taken, so no other spec's work is touched.
  */
 export const actAsCoworker = async (api: Api, app: App): Promise<void> => {
-  const token = await app.run((key) => String(JSON.parse(globalThis.localStorage.getItem(key) ?? "{}").token ?? ""), SESSION_KEY);
-  ensure.differ(token, "", "the session token");
+  const token = await sessionToken(app);
   for (let round = 0; round < MAX_ROUNDS; round += 1) {
     if ((await ownFeedSize(api, token)) > 0) return;
     await serveOne(api);

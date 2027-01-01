@@ -77,6 +77,11 @@ export const LABELS = {
   cancel: "Отмена",
   myTopics: "Мои темы",
   newTopicHeading: "Новая тема",
+  recapsLink: "Итоги года",
+  recapQueued: "В очереди",
+  recapTimeline: "Год по месяцам",
+  recapSources: "Источники",
+  recapKind: "Итоги года · ",
 } as const;
 
 /** The six topics the fresh-start migration prepares, as the list shows them. */
@@ -105,6 +110,14 @@ export const topicButton = (title: string): Target => byRole("button", { name: n
 /** An idea in a named list of ideas, by the title its button starts with. */
 export const ideaButton = (list: string, title: string): Target =>
   within(byRole("list", { name: list }), byRole("button", { name: new RegExp(`^${title}`) }));
+
+/** The year recaps as the section names them, and what the spec's coworker writes (e2e/support/recaps.ts). */
+export const RECAPS_TEXT = {
+  heading: /^Итоги \d{4} года$/,
+  ready: (n: number, of: number): string => `Готово ${n} из ${of}`,
+  title: (topic: string): string => `Итоги: ${topic}`,
+  anyTitle: /^Итоги: /,
+} as const;
 
 /** What the spec's coworker writes into the feed (e2e/support/coworker.ts), as the cards are named. */
 export const FEED_NEWS_CARDS: Target = byRole("link", { name: /^Новость: / });

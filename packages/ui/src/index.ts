@@ -49,6 +49,8 @@ export * from "./digests/pna-since.js";
 export * from "./digests/pna-feed-panel.js";
 export * from "./digests/pna-home-feed.js";
 export * from "./digests/feed-item.js";
+export * from "./recaps/pna-recap-list.js";
+export * from "./recaps/recap-view.js";
 export * from "./digests/news-card.js";
 export * from "./format/local-time.js";
 
