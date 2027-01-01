@@ -32,9 +32,15 @@ export interface Topic {
   readonly language: string;
   /** How deep the user already is: shapes lecture level. */
   readonly level: TopicLevel;
+  /** Where a root topic shows up in the feed; absent means news and learning. */
+  readonly feed?: FeedRole;
   readonly createdAt: Instant;
   readonly updatedAt: Instant;
 }
+
+/** Where a topic shows up in the feed (FD-1). */
+export const FEED_ROLES = ["both", "news", "learning", "off"] as const;
+export type FeedRole = (typeof FEED_ROLES)[number];
 
 export const TOPIC_LEVELS = ["beginner", "intermediate", "advanced"] as const;
 export type TopicLevel = (typeof TOPIC_LEVELS)[number];

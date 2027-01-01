@@ -33,6 +33,8 @@ export interface Env {
   readonly COWORKER_KEY?: string;
   /** The key being rotated out; accepted until the connector holds the new one. */
   readonly COWORKER_KEY_PREVIOUS?: string;
+  /** FD-2: hours between feed runs the server orders by itself; default 6. */
+  readonly FEED_EVERY_HOURS?: string;
   /** Jobs per cron tick; the end-to-end run raises it, a deployment leaves it unset. */
   readonly JOBS_PER_TICK?: string;
 }

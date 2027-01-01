@@ -34,7 +34,8 @@ const BLOCK: { readonly [K in RawBlock["kind"]]: (raw: RawBlock) => ArticleBlock
     raw.value.trim() ? { kind: "figure", value: raw.value.trim(), text: raw.text.trim() } : undefined,
 };
 
-const toBlocks = (raw: readonly RawBlock[]): ArticleBlock[] =>
+/** Keeps each block's own fields and drops blocks with nothing to show. */
+export const toArticleBlocks = (raw: readonly RawBlock[]): ArticleBlock[] =>
   raw.map((block) => BLOCK[block.kind](block)).filter((block): block is ArticleBlock => block !== undefined);
 
 export const digestItemSchema = z.strictObject({
@@ -70,7 +71,7 @@ const toItem = (raw: z.infer<typeof digestItemSchema>): DigestItem => ({
   summary: raw.summary.trim(),
   relevance: raw.relevance.trim(),
   tags: raw.tags.map((t) => t.trim()).filter((t) => t.length > 0),
-  article: toBlocks(raw.article),
+  article: toArticleBlocks(raw.article),
 });
 
 /** Empty sections are dropped — an empty heading is noise in a digest. */

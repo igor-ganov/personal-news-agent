@@ -1,12 +1,15 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { cors } from "hono/cors";
 import { trimTrailingSlash } from "hono/trailing-slash";
-import { pruneExpired } from "./db.js";
+import { accountForToken, pruneExpired } from "./db.js";
 import { allowedOrigins, type Env } from "./env.js";
 import { failStuckJobs, pruneJobs } from "./jobs/db.js";
 import { runPending } from "./jobs/runner.js";
 import { findPoster } from "@pna/agent";
 import { coworkerApp } from "./coworker/route.js";
+import { feedReportTool } from "./feed/report-tool.js";
+import { feedApp } from "./feed/routes.js";
+import { DEFAULT_FEED_EVERY_HOURS, feedHandler, queueDueFeeds } from "./feed/store.js";
 import { authRoutes } from "./routes/auth.js";
 import { enrollRoutes } from "./routes/enroll.js";
 import { jobRoutes } from "./routes/jobs.js";
@@ -70,6 +73,22 @@ app.use("/suggest/*", (c, next) =>
   })(c, next),
 );
 
+app.use("/feed/*", (c, next) =>
+  cors({
+    origin: allowedOrigins(c.env),
+    allowHeaders: ["Content-Type", "Authorization"],
+    allowMethods: ["GET", "POST", "PUT", "OPTIONS"],
+    credentials: false,
+    maxAge: 600,
+  })(c, next),
+);
+
+/** FD-2: hours between the runs the server orders by itself. */
+const feedEveryHours = (env: Env): number => {
+  const configured = Number(env.FEED_EVERY_HOURS);
+  return Number.isFinite(configured) && configured > 0 ? configured : DEFAULT_FEED_EVERY_HOURS;
+};
+
 app.get("/health", (c) => c.json({ ok: true, rpId: c.env.RP_ID }));
 
 /**
@@ -112,8 +131,23 @@ app.all("/mcp", (c) =>
     store: c.env,
     keys: [c.env.COWORKER_KEY ?? "", c.env.COWORKER_KEY_PREVIOUS ?? ""],
     findPoster: findPoster((input, init) => fetch(input, init)),
+    handlers: { feed: feedHandler(c.env, findPoster((input, init) => fetch(input, init))) },
+    extraTools: [feedReportTool(c.env)],
   }).fetch(new Request(new URL("/", c.req.url), c.req.raw)),
 );
+
+/** The feed; the sub-app sees paths without the /feed prefix. */
+const feedRoute = (c: Context<{ Bindings: Env }>): Response | Promise<Response> => {
+  const url = new URL(c.req.url);
+  url.pathname = url.pathname.replace(/^\/feed/, "") || "/";
+  return feedApp({
+    store: c.env,
+    accountOf: async (token) => (token ? (await accountForToken(c.env, token))?.id : undefined),
+    everyHours: feedEveryHours(c.env),
+  }).fetch(new Request(url, c.req.raw));
+};
+app.all("/feed", feedRoute);
+app.all("/feed/*", feedRoute);
 
 app.notFound((c) => c.json({ code: "not_found", message: "Нет такого маршрута" }, 404));
 
@@ -132,6 +166,8 @@ export default {
   async scheduled(event: ScheduledEvent, env: Env): Promise<void> {
     await failStuckJobs(env);
     await runPending(env);
+    // FD-2: once an hour, order the feed runs that are due.
+    if (new Date(event.scheduledTime).getUTCMinutes() === 0) await queueDueFeeds(env, feedEveryHours(env));
 
     if (event.cron === DAILY_SWEEP) {
       await pruneExpired(env);

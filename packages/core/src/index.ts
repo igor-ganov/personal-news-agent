@@ -28,6 +28,8 @@ export * from "./sources/select.js";
 export * from "./digests/window.js";
 export * from "./digests/select.js";
 export * from "./digests/article.js";
+export * from "./feed/profile.js";
+export * from "./feed/item.js";
 export * from "./digests/since.js";
 
 export * from "./skills/intensity.js";

@@ -128,6 +128,19 @@ export const JOB_CALLS = {
 export const jobCallFor = <K extends AgentJobKind>(kind: K): JobCall<K, unknown> =>
   (JOB_CALLS as unknown as { readonly [J in AgentJobKind]: JobCall<J, unknown> })[kind];
 
+/**
+ * Read first by the coworker: the instructions below were written for a model
+ * that answers through a tool, and this says how that maps onto its own tools.
+ */
+export const COWORKER_NOTE = [
+  "You are the coworker of the owner's Skill Grower app, working through its MCP connector.",
+  "Use your own web search and web fetch tools for research, keeping to about the search budget.",
+  "Wherever the instructions below say to call a tool to report the answer, instead call submit_result",
+  "with this job's id and the answer object as result; it must match output_schema exactly (every field",
+  "present, empty strings or lists where you have nothing). Call report_progress with one short Russian line",
+  "at each milestone. If the job cannot be done, call fail_job with the reason in Russian.",
+].join("\n");
+
 /** What the coworker is handed for one job: everything the API call would have carried. */
 export interface JobBrief {
   readonly instructions: string;
@@ -140,7 +153,7 @@ export interface JobBrief {
 export const briefOf = (request: AgentJobRequest): JobBrief => {
   const call = jobCallFor(request.kind).call(request.input);
   return {
-    instructions: `${call.system}\n\n---\n\n${call.prompt}`,
+    instructions: `${COWORKER_NOTE}\n\n${call.system}\n\n---\n\n${call.prompt}`,
     output_schema: toolInputSchema(call.schema),
     searches: call.maxSearches,
     blocked_hosts: call.blockedDomains,

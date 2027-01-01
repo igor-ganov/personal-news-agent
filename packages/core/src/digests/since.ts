@@ -1,3 +1,4 @@
+import { storyKey } from "../feed/profile.js";
 import type { Digest, DigestItem, DigestPeriod, Window } from "../model/digest.js";
 import type { DigestId, TopicId } from "../model/ids.js";
 import { addDays, toEpochMs, type Instant } from "../time/instant.js";
@@ -56,16 +57,6 @@ export interface FeedEntry {
   /** The item's place in its digest, which the article route names. */
   readonly index: number;
 }
-
-/** A story's identity across topics: the page without tracking, fragment or trailing slash. */
-const storyKey = (url: string): string => {
-  try {
-    const parsed = new URL(url);
-    return `${parsed.host}${parsed.pathname.replace(/\/+$/, "")}`;
-  } catch {
-    return url.trim();
-  }
-};
 
 const publishedMs = (entry: FeedEntry): number =>
   entry.item.publishedAt ? toEpochMs(entry.item.publishedAt) : Number.NEGATIVE_INFINITY;
