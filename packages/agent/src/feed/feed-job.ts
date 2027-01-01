@@ -1,4 +1,4 @@
-import { LEARNING_FORMATS, type FeedTopicProfile, type Instant } from "@pna/core";
+import { FEED_PROFILE_LIMITS, LEARNING_FORMATS, type FeedTopicProfile, type Instant } from "@pna/core";
 import { z } from "zod";
 import { BASE_SYSTEM } from "../prompts/context.js";
 import { articleBlockSchema } from "../schemas/digest.js";
@@ -142,19 +142,32 @@ export const feedBrief = (input: FeedJobInput): JobBrief => ({
   blocked_hosts: [],
 });
 
+const L = FEED_PROFILE_LIMITS;
+/** Hard ceiling against abuse; inside it an oversized profile from an older app is cut to the limits, not refused. */
+const CEILING = 20;
+const text = (max: number) =>
+  z
+    .string()
+    .max(max * CEILING)
+    .transform((value) => (value.length > max ? `${value.slice(0, max - 1)}…` : value));
+const list = <T extends z.ZodType>(item: T, max: number) =>
+  z
+    .array(item)
+    .max(max * CEILING)
+    .transform((values) => values.slice(0, max));
 const topicProfileSchema = z.strictObject({
   id: z.string().min(1).max(100),
-  title: z.string().max(200),
-  brief: z.string().max(2000),
-  focus: z.array(z.string().max(500)).max(80),
-  excludes: z.array(z.string().max(300)).max(50),
-  language: z.string().max(20),
+  title: text(L.title),
+  brief: text(L.brief),
+  focus: list(text(L.focusItem), L.focusItems),
+  excludes: list(text(L.exclude), L.excludes),
+  language: text(L.language),
   level: z.enum(["beginner", "intermediate", "advanced"]),
 });
 
 /** FD-1: the profile the app sends, checked once at the server's input port. */
 export const feedProfileSchema = z.strictObject({
   version: z.literal(1),
-  news: z.array(topicProfileSchema).max(40),
-  learning: z.array(topicProfileSchema).max(40),
+  news: list(topicProfileSchema, L.topics),
+  learning: list(topicProfileSchema, L.topics),
 });

@@ -26,6 +26,23 @@ export interface FeedProfile {
   readonly learning: readonly FeedTopicProfile[];
 }
 
+/**
+ * FD-1: the bounds the server checks a profile against. The app fits its
+ * profile into them, so a large topic tree is cut, never refused.
+ */
+export const FEED_PROFILE_LIMITS = {
+  topics: 40,
+  title: 200,
+  brief: 2000,
+  focusItems: 80,
+  focusItem: 500,
+  excludes: 50,
+  exclude: 300,
+  language: 20,
+} as const;
+
+const cut = (max: number) => (text: string): string => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
+
 const focusOf = (topic: Topic, prefix: string): string[] =>
   topic.focusAreas.map((area) => {
     const label = area.detail.trim() ? `${area.title} — ${area.detail.trim()}` : area.title;
@@ -40,14 +57,18 @@ const profileOf = (topics: TopicMap, root: Topic): FeedTopicProfile => {
   const descendants = allTopics(topics).filter((topic) => branch.has(topic.id));
   return {
     id: root.id,
-    title: root.title,
-    brief: root.brief,
+    title: cut(FEED_PROFILE_LIMITS.title)(root.title),
+    brief: cut(FEED_PROFILE_LIMITS.brief)(root.brief),
     focus: unique([
       ...focusOf(root, ""),
       ...descendants.flatMap((topic) => [topic.title, ...focusOf(topic, topic.title)]),
-    ]),
-    excludes: unique([root, ...descendants].flatMap((topic) => topic.excludes)),
-    language: root.language,
+    ])
+      .slice(0, FEED_PROFILE_LIMITS.focusItems)
+      .map(cut(FEED_PROFILE_LIMITS.focusItem)),
+    excludes: unique([root, ...descendants].flatMap((topic) => topic.excludes))
+      .slice(0, FEED_PROFILE_LIMITS.excludes)
+      .map(cut(FEED_PROFILE_LIMITS.exclude)),
+    language: cut(FEED_PROFILE_LIMITS.language)(root.language),
     level: root.level,
   };
 };
@@ -58,7 +79,10 @@ const IN_LEARNING: ReadonlySet<FeedRole> = new Set(["both", "learning"]);
 export const feedProfile = (topics: TopicMap): FeedProfile => {
   const roots = rootTopics(topics);
   const withRole = (roles: ReadonlySet<FeedRole>): FeedTopicProfile[] =>
-    roots.filter((root) => roles.has(feedRoleOf(root))).map((root) => profileOf(topics, root));
+    roots
+      .filter((root) => roles.has(feedRoleOf(root)))
+      .slice(0, FEED_PROFILE_LIMITS.topics)
+      .map((root) => profileOf(topics, root));
   return { version: 1, news: withRole(IN_NEWS), learning: withRole(IN_LEARNING) };
 };
 
